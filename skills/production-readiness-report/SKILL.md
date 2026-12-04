@@ -36,7 +36,7 @@ Use this mode by default. Read requirements, gather current evidence, classify e
 
 ### Remediation mode
 
-Use this mode only when the user asks to fix identified defects. Make the smallest scoped change, validate it proportionally, retain any new behavioral test only as E2E coverage of the affected flow, treat every unit test you create as temporary and remove it, with the support code only it used, once passing E2E coverage carries its still-required assertions, and keep unrelated readiness findings as report items rather than expanding the implementation.
+Use this mode only when the user asks to fix identified defects. Make the smallest scoped change, validate it proportionally, add a new behavioral test only for a credible wrong result the existing checks would accept and retain it as E2E coverage of the affected flow, remove the diagnostic tests you create, with the support code only they used, once passing coverage carries their required assertions, and keep unrelated readiness findings as report items rather than expanding the implementation.
 
 ### Approved release mode
 

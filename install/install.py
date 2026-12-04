@@ -22,21 +22,36 @@ What a run does, in order:
    matches the hash recorded at install time. Customized copies are preserved
    and reported. Files never recorded in the manifest are never touched.
 6. Writes the managed-file manifest and validates the installed result.
+7. In full mode, unless ``--skip-companions`` is given, installs or updates the
+   companion plugins to the latest version each publisher's marketplace lists,
+   through Claude Code's own CLI (``claude plugin``) in the same home. Nothing is
+   pinned or recorded. A companion that is only synced from claude.ai, or that is
+   already installed from another marketplace, is left alone, and so is a
+   marketplace name that another source already uses.
 
-``--dry-run`` reports every step with "Would ..." wording and changes nothing.
+``--dry-run`` reports every step with "Would ..." wording, changes nothing, and
+runs no ``claude`` command.
+
+Exit codes: 0 when everything requested succeeded; 1 when the playbook install
+failed or did not validate; 3 when the playbook files are installed and verified
+but a companion plugin step failed.
 
 ``CLAUDE_HOME`` is ``$CLAUDE_CONFIG_DIR`` when that is set, otherwise
-``~/.claude`` — the same resolution Claude Code uses for its home directory.
+``~/.claude`` — the same resolution Claude Code uses for its home directory, so
+the ``claude plugin`` commands, which inherit the variable, act on the same home.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
+import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
@@ -63,7 +78,8 @@ AGENT_NAMES = (
 )
 READ_ONLY_AGENTS = frozenset({"read-only-explorer", "docs-researcher", "senior-reviewer"})
 # The two lookup roles default to Haiku; the four judgment roles default to Opus 5.5.
-# The actual model is chosen per dispatch for the work, within the approved routes.
+# The actual model is chosen per dispatch for the work: its default route, or a model
+# that a user or authorized maintainer selected for one assignment.
 HAIKU_AGENTS = frozenset({"read-only-explorer", "docs-researcher"})
 # Approved default routes as (model, effort). Haiku has no effort levels, so its
 # route carries None; Opus 5.5 runs at medium, Anthropic's documented default for it.
@@ -83,6 +99,65 @@ RESOURCE_PATTERN = re.compile(
     r"(?<![A-Za-z0-9_./-])(?:<skill-(?:base-)?dir>/)?"
     r"(?P<path>(?:references|scripts|assets)/[A-Za-z0-9._/-]+)"
 )
+
+# Exit code for a run whose playbook files installed and validated but whose
+# companion plugin step did not complete. 1 keeps its meaning: the playbook
+# install itself failed.
+COMPANION_FAILURE_EXIT = 3
+# Generous enough for a slow clone; a hung command must not stall an unattended run.
+CLI_TIMEOUT_SECONDS = 600
+
+
+@dataclass(frozen=True)
+class Companion:
+    """A companion plugin and the publisher marketplace it is installed from."""
+
+    plugin: str
+    marketplace: str  # the "name" in the publisher's .claude-plugin/marketplace.json
+    source: str  # the GitHub repository that publishes the marketplace
+    skill_dirs: Tuple[str, ...]  # names a standalone copy would use under skills/
+
+    @property
+    def plugin_id(self) -> str:
+        return f"{self.plugin}@{self.marketplace}"
+
+
+# INSTALL.md, Companion Plugins, documents each one. No version is pinned or
+# recorded here: every full install moves each companion to the latest version
+# its marketplace lists.
+COMPANIONS = (
+    Companion("intuitive-software-design", "arcanedge-plugins", "ArcanEdge-AI/intuitive-software-design", ("intuitive-software-design",)),
+    Companion("impeccable", "impeccable", "pbakaus/impeccable", ("impeccable",)),
+    Companion("taste-skill", "taste-skill", "Leonxlnx/taste-skill", ("design-taste-frontend", "taste-skill")),
+    Companion("humanizer", "humanizer", "blader/humanizer", ("humanizer",)),
+)
+
+
+def marketplace_matches(entry: Dict[str, object], repository: str) -> bool:
+    """Whether a configured marketplace is published by the given GitHub repository.
+
+    `claude plugin marketplace list --json` reports a GitHub source as `repo`
+    (owner/name) and a git or URL source as `url`; every other source type, such
+    as a local directory, is a different source. A URL matches in its https,
+    http, ssh, scp-style (git@github.com:owner/name), and git forms.
+    """
+    expected = repository.lower()
+    repo = entry.get("repo")
+    if isinstance(repo, str) and repo.strip().lower() == expected:
+        return True
+    url = entry.get("url")
+    if not isinstance(url, str):
+        return False
+    normalized = url.strip().lower().rstrip("/")
+    if normalized.endswith(".git"):
+        normalized = normalized[: -len(".git")]
+    for prefix in ("https://", "http://", "ssh://git@", "ssh://", "git://", "git@"):
+        if normalized.startswith(prefix):
+            normalized = normalized[len(prefix):]
+            break
+    if normalized.startswith("github.com:"):
+        normalized = "github.com/" + normalized[len("github.com:"):]
+    return normalized == f"github.com/{expected}"
 
 
 @dataclass(frozen=True)
@@ -206,10 +281,12 @@ def check_agent_definition(name: str, text: str) -> List[str]:
 
 
 class Installer:
-    def __init__(self, mode: str, dry_run: bool) -> None:
+    def __init__(self, mode: str, dry_run: bool, include_companions: bool = True) -> None:
         self.mode = mode
         self.dry_run = dry_run
+        self.include_companions = include_companions
         self.failures: List[str] = []
+        self.companion_failures: List[str] = []
         self.script_dir = Path(__file__).resolve().parent
         self.repo_root = self.script_dir.parent
         configured = os.environ.get("CLAUDE_CONFIG_DIR", "").strip()
@@ -244,6 +321,10 @@ class Installer:
 
     def fail(self, message: str) -> None:
         self.failures.append(message)
+        print(message, file=sys.stderr)
+
+    def companion_fail(self, message: str) -> None:
+        self.companion_failures.append(message)
         print(message, file=sys.stderr)
 
     # ----- file primitives ---------------------------------------------------
@@ -560,6 +641,203 @@ class Installer:
                 self.say(f"OK Claude Code frontmatter, approved default route, perspective/delegated sections, and tool boundary: {agent}")
         self.validate_skill_references(self.claude_home / "skills")
 
+    # ----- companion plugins ----------------------------------------------------
+
+    def refresh_companion_plugins(self) -> None:
+        """Install or update every companion plugin to its latest version.
+
+        Claude Code's CLI does the work and inherits CLAUDE_CONFIG_DIR, so it acts
+        on the home the playbook was just installed into. Each companion's
+        marketplace is refreshed or added first, so the install or update reads the
+        publisher's current catalog. No `--yes` is ever passed: a plugin whose
+        marketplace asks to run a command still needs a person to accept it. A
+        failure is reported per companion and the remaining companions still run.
+        """
+        self.say()
+        self.say("Companion plugins:")
+        self.say(
+            "The companion plugins are not part of this playbook. Claude Code downloads each one from its "
+            "publisher's marketplace, at the latest version that marketplace lists."
+        )
+        cli = shutil.which("claude")
+        ids = ", ".join(companion.plugin_id for companion in COMPANIONS)
+        if self.dry_run:
+            if cli:
+                self.say(
+                    f"[dry-run] Would refresh or add each companion's marketplace, then install or update "
+                    f"{ids} to the latest version with {cli}."
+                )
+            else:
+                self.say(
+                    "[dry-run] The Claude Code CLI ('claude') is not on PATH, so a real run would not install or "
+                    "update the companion plugins. Install Claude Code, or pass --skip-companions "
+                    "(-SkipCompanions with install.ps1)."
+                )
+            return
+        if not cli:
+            self.companion_fail(
+                "The Claude Code CLI ('claude') is not on PATH, so no companion plugin was installed or updated. "
+                "Install Claude Code and run the installer again, use the commands in INSTALL.md, Companion "
+                "Plugins, or pass --skip-companions (-SkipCompanions with install.ps1) to skip this step."
+            )
+            return
+        self.say(f"Claude Code CLI: {cli}")
+        plugins = self.cli_json(cli, ["plugin", "list", "--json"])
+        if plugins is None:
+            return
+        marketplaces = self.cli_json(cli, ["plugin", "marketplace", "list", "--json"])
+        if marketplaces is None:
+            return
+        by_name = {str(entry.get("name")): entry for entry in marketplaces}
+        outcomes = [self.refresh_companion(cli, companion, plugins, by_name) for companion in COMPANIONS]
+        self.warn_about_standalone_copies()
+        # `claude plugin update` also exits 0 when the plugin is already at its
+        # latest version, so an "updated" outcome includes that case; the CLI's
+        # own output above says which one happened.
+        labels = {
+            "installed": "installed",
+            "updated": "updated or already current",
+            "skipped": "skipped",
+            "failed": "failed",
+        }
+        counts = ", ".join(f"{outcomes.count(outcome)} {label}" for outcome, label in labels.items())
+        self.say(f"Companion plugins: {counts}.")
+        if "installed" in outcomes or "updated" in outcomes:
+            self.say("If a companion above was installed or updated, restart Claude Code so it loads.")
+
+    def refresh_companion(
+        self,
+        cli: str,
+        companion: Companion,
+        plugins: List[Dict[str, object]],
+        marketplaces: Dict[str, Dict[str, object]],
+    ) -> str:
+        """Bring one companion to its latest version; return its outcome."""
+        installed = any(
+            entry.get("id") == companion.plugin_id and entry.get("scope") == "user" for entry in plugins
+        )
+        # A plugin enabled on claude.ai, for example from the Anthropic Directory,
+        # is listed as <name>@synced. An installed marketplace copy with the same
+        # name would load instead of it, so none is added over the user's choice.
+        synced = any(entry.get("id") == f"{companion.plugin}@synced" for entry in plugins)
+        if synced and not installed:
+            self.say(
+                f"Skipping {companion.plugin_id}: {companion.plugin} is synced from claude.ai, so no marketplace "
+                "copy is added over it. Its claude.ai listing provides its latest version."
+            )
+            return "skipped"
+        # The same plugin installed from another marketplace stays the user's
+        # choice; a second copy from the publisher's marketplace would duplicate it.
+        elsewhere = sorted(
+            str(entry.get("id"))
+            for entry in plugins
+            if str(entry.get("id", "")).startswith(f"{companion.plugin}@")
+            and entry.get("id") not in (companion.plugin_id, f"{companion.plugin}@synced")
+            and entry.get("scope") == "user"
+        )
+        if elsewhere and not installed:
+            self.say(
+                f"Skipping {companion.plugin_id}: {companion.plugin} is already installed as {', '.join(elsewhere)}, "
+                "so no second copy is added. Update that copy with: claude plugin update <plugin>@<marketplace>"
+            )
+            return "skipped"
+        marketplace = marketplaces.get(companion.marketplace)
+        if marketplace is None:
+            if not self.run_cli(cli, ["plugin", "marketplace", "add", companion.source]):
+                return "failed"
+        elif not marketplace_matches(marketplace, companion.source):
+            self.say(
+                f"Skipping {companion.plugin_id}: the {companion.marketplace} marketplace is configured from another "
+                f"source, not {companion.source}, so it is left unchanged."
+            )
+            return "skipped"
+        elif not self.run_cli(cli, ["plugin", "marketplace", "update", companion.marketplace]):
+            return "failed"
+        action = "update" if installed else "install"
+        if not self.run_cli(cli, ["plugin", action, companion.plugin_id, "--scope", "user"]):
+            return "failed"
+        if synced:
+            self.say(
+                f"Note: {companion.plugin} is also synced from claude.ai; Claude Code loads this marketplace copy "
+                "instead of the synced one."
+            )
+        return "updated" if installed else "installed"
+
+    def warn_about_standalone_copies(self) -> None:
+        for companion in COMPANIONS:
+            for name in companion.skill_dirs:
+                copy = self.claude_home / "skills" / name
+                if name not in self.skill_names and (copy / "SKILL.md").is_file():
+                    self.say(
+                        f"Warning: {copy} is a standalone copy of {companion.plugin}. It loads alongside the plugin "
+                        "and never updates; remove it so only the latest version is active."
+                    )
+
+    def cli_environment(self) -> Dict[str, str]:
+        environment = dict(os.environ)
+        # This run trims CLAUDE_CONFIG_DIR and expands a leading "~"; Claude Code is
+        # not documented to do either. Whenever that could matter, hand the CLI the
+        # home this run resolved, so both act on the same home.
+        configured = environment.get("CLAUDE_CONFIG_DIR")
+        if configured is not None:
+            if not configured.strip():
+                del environment["CLAUDE_CONFIG_DIR"]
+            elif configured != configured.strip() or configured.startswith("~"):
+                environment["CLAUDE_CONFIG_DIR"] = str(self.claude_home)
+        # A moved or private repository must fail fast instead of waiting at a git
+        # credential prompt that an unattended install would never answer.
+        environment.setdefault("GIT_TERMINAL_PROMPT", "0")
+        return environment
+
+    def run_cli(self, cli: str, args: List[str]) -> bool:
+        display = "claude " + " ".join(args)
+        self.say(f"Running: {display}")
+        try:
+            result = subprocess.run([cli, *args], env=self.cli_environment(), timeout=CLI_TIMEOUT_SECONDS, check=False)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            self.companion_fail(f"{display} did not complete: {error}")
+            return False
+        if result.returncode != 0:
+            self.companion_fail(f"{display} exited with code {result.returncode}.")
+            return False
+        return True
+
+    def cli_json(self, cli: str, args: List[str]) -> Optional[List[Dict[str, object]]]:
+        display = "claude " + " ".join(args)
+        # Files rather than pipes: when a command times out, only the direct child
+        # is stopped. On Windows a claude.cmd wrapper's own child would keep a pipe
+        # open, and reading the pipe would wait past the timeout.
+        with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+            try:
+                result = subprocess.run(
+                    [cli, *args],
+                    env=self.cli_environment(),
+                    timeout=CLI_TIMEOUT_SECONDS,
+                    stdout=out,
+                    stderr=err,
+                    check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired) as error:
+                self.companion_fail(f"{display} did not complete: {error}")
+                return None
+            out.seek(0)
+            err.seek(0)
+            stdout = out.read().decode("utf-8", errors="replace")
+            stderr = err.read().decode("utf-8", errors="replace")
+        if result.returncode != 0:
+            detail = (stderr or stdout).strip()
+            self.companion_fail(f"{display} exited with code {result.returncode}" + (f": {detail}" if detail else "."))
+            return None
+        try:
+            data = json.loads(stdout)
+        except json.JSONDecodeError as error:
+            self.companion_fail(f"{display} did not print JSON: {error}")
+            return None
+        if not isinstance(data, list):
+            self.companion_fail(f"{display} printed {type(data).__name__} JSON, not a list.")
+            return None
+        return [entry for entry in data if isinstance(entry, dict)]
+
     # ----- run ----------------------------------------------------------------
 
     def run(self) -> int:
@@ -597,13 +875,29 @@ class Installer:
         self.retire_legacy_manifest()
         self.validate_installed()
 
+        if self.mode != "full":
+            companion_note = (
+                "Support-only mode leaves the companion plugins alone. They are not part of this playbook: "
+                "download each one from its official source at its latest version, as INSTALL.md, Companion "
+                "Plugins, describes."
+            )
+        elif not self.include_companions:
+            companion_note = (
+                "Companion plugins skipped (--skip-companions). They are not part of this playbook: download "
+                "each one from its official source at its latest version, as INSTALL.md, Companion Plugins, "
+                "describes."
+            )
+        elif self.failures:
+            companion_note = "Companion plugins were not installed or updated, because the playbook install did not validate."
+        else:
+            companion_note = ""
+            self.refresh_companion_plugins()
+
         self.say()
         if not self.dry_run and self.backup_root.is_dir():
             self.say(f"Backups for this run: {self.backup_root}")
-        self.say(
-            "Next, install or update the companion plugins to their latest versions; this "
-            "installer does not include them. See INSTALL.md, Companion Plugins."
-        )
+        if companion_note:
+            self.say(companion_note)
         if self.failures:
             self.say()
             print(
@@ -611,6 +905,15 @@ class Installer:
                 file=sys.stderr,
             )
             return 1
+        if self.companion_failures:
+            self.say()
+            print(
+                f"The playbook files are installed and verified, but {len(self.companion_failures)} companion "
+                "plugin step(s) failed. Fix the cause above and run the installer again, or pass "
+                "--skip-companions (-SkipCompanions with install.ps1) to skip this step.",
+                file=sys.stderr,
+            )
+            return COMPANION_FAILURE_EXIT
         if self.dry_run:
             self.say("Dry run complete. No files were changed.")
         else:
@@ -641,6 +944,11 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
         ),
     )
     parser.add_argument("--dry-run", action="store_true", help="Report every step without creating or changing any file.")
+    parser.add_argument(
+        "--skip-companions",
+        action="store_true",
+        help="Do not install or update the companion plugins. Full mode installs or updates them by default.",
+    )
     return parser.parse_args(list(argv) if argv is not None else None)
 
 
@@ -650,11 +958,13 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         return 1
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
-            stream.reconfigure(errors="replace")
+            # Line buffering keeps progress on stdout, errors on stderr, and the
+            # output of each `claude` command in order when the output is captured.
+            stream.reconfigure(errors="replace", line_buffering=True)
     args = parse_args(argv)
     mode = "support-only" if args.support_only else "full"
     try:
-        return Installer(mode=mode, dry_run=args.dry_run).run()
+        return Installer(mode=mode, dry_run=args.dry_run, include_companions=not args.skip_companions).run()
     except (OSError, ValueError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1

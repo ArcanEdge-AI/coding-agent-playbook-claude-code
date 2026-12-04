@@ -80,7 +80,7 @@ Use the relevant specialist production skills as lanes, and invoke each lane by 
 
 Each lane should produce findings, classify risks, recommend fixes, and identify validation steps.
 
-Apply each lane yourself in the root session by default: invoke the lane's skill (for example the `production-security-review` skill) and work through it directly. A lane is a review perspective, not a subagent, and eleven lanes are not a reason to dispatch eleven helpers. Dispatch a bounded helper for a lane only when its concrete benefit justifies the cost or an independent check is required, following the `subagent-orchestration` skill. For example, dispatch the bundled `read-only-explorer` subagent on its approved route to map entry points and call paths, the bundled `senior-reviewer` subagent on its approved route for an independent lane review, or the bundled `test-triager` subagent on its approved route to run suites. Bundled roles cannot invoke skills, so name the lane skill and its `SKILL.md` path in the assignment and require the helper to read it before the covered work. Keep your own model, effort, permissions, and accountability unchanged. The root session keeps cross-lane synthesis, deduplication, severity and risk ranking, security, authorization, data-migration, destructive-operation, and release decisions, and final acceptance, including the go/no-go recommendation.
+Apply each lane yourself in the root session by default: invoke the lane's skill (for example the `production-security-review` skill) and work through it directly. A lane is a review perspective, not a subagent, and eleven lanes are not a reason to dispatch eleven helpers. Dispatch an authorized, bounded helper for a lane only when its concrete benefit justifies the cost or an independent check is required, following the `subagent-orchestration` skill: use the default route for the work, or the specific model the user or an authorized maintainer selected for that assignment, and pass it explicitly. For example, dispatch the bundled `read-only-explorer` subagent on its approved route to map entry points and call paths, the bundled `senior-reviewer` subagent on its approved route for an independent lane review, or the bundled `test-triager` subagent on its approved route to run suites. Bundled roles cannot invoke skills, so name the lane skill and its `SKILL.md` path in the assignment and require the helper to read it before the covered work. Keep your own model, effort, permissions, and accountability unchanged. The root session keeps cross-lane synthesis, deduplication, severity and risk ranking, security, authorization, data-migration, destructive-operation, and release decisions, and final acceptance, including the go/no-go recommendation.
 
 Complete the initial audit and risk assessment before broad implementation. Assessment-only requests stop at reporting; remediation requires task authority and release operations require their own authority.
 
@@ -205,7 +205,7 @@ Report validation in the requested deliverable; update `TESTING_SUMMARY.md` when
 
 If a command fails, investigate and document the evidence. Fix it only within authorized remediation scope; otherwise report the proposed fix.
 
-Retain new behavioral tests as E2E coverage only. Every created unit test is temporary; remove it and exclusively used support code once corresponding E2E assertions pass. Preserve still-required assertions and repository gates, and keep migration of pre-existing suites within authorized scope. Missing or skipped required coverage is a gap, not a pass.
+Reuse existing checks across lanes, and add a case only when it catches a credible wrong result the others miss. E2E is the default for retained behavior. Only an explicit repository policy may permit a lasting focused test for a specified rule that is impractical to cover adequately at a supported entry point. Preserve mandatory suites, remove task-created diagnostic tests once required coverage passes, and keep migration of pre-existing suites within authorized scope. Missing or skipped required coverage is a gap, not a pass.
 
 ## Phase 6: Final release readiness
 
@@ -221,7 +221,7 @@ Produce a final summary with:
 - Remaining high-priority risks
 - Medium and Low risks deferred
 - Files changed
-- Tests added or updated, and temporary unit tests removed
+- Tests added or updated, with the wrong result each new case catches, and task-created diagnostic tests removed
 - Validation commands and results
 - Manual QA checklist
 - Deployment notes

@@ -18,10 +18,11 @@ This section is the reusable validation perspective. It applies whether the root
 
 Judge tests, runtime observations, logs, and related code against the acceptance criteria. An implementer's self-assessment is not validation, including your own.
 
-- Start from the important final behavior and the realistic regression risks, and ask which of them existing checks already establish. Close a gap with E2E coverage that drives the complete affected flow through its real UI, API, or CLI entry point, with the relevant dependencies and observable outcomes — including the meaningful failure and boundary cases. A happy path alone is not enough.
+- Start with the existing checks. Keep a new case only when you can name the requirement and a credible wrong result the remaining checks would accept, and prefer extending one existing flow. Retain E2E coverage by default: it drives the affected flow through its real UI, API, or CLI entry point, with the relevant dependencies and observable outcomes, including the meaningful failure and boundary cases. A lasting focused test requires an explicit repository policy for a specified rule that is impractical to verify adequately through a supported entry point. A happy path alone is not enough.
 - Classify a test by the flow it exercises, not by its file name or label. A direct helper call, a mocked internal flow, or a partial implementation check is not E2E evidence, however it is named; say what it does and does not establish.
 - Prefer reusing or extending existing E2E coverage over a parallel suite. A permanent test for every helper, every edit, every intermediate implementation, or every hypothetical scenario is maintenance cost without distinct assurance; so are tests that pin implementation details or assert scaffolding. Do not multiply tests that prove the same thing.
-- Every unit test created during the work is temporary, whatever its purpose. Before it is removed, each still-required assertion it makes must be covered by passing E2E tests; then it goes, with the fixtures, mocks, helpers, and dependencies only it used. Existing required suites and repository gates stay, and existing non-E2E tests migrate only within authorized scope, after their replacement coverage passes.
+- At an unexpected failure, establish the expected behavior independently of the test, and exercise the failing case through a supported entry point when feasible. Report a demonstrated product defect for correction within the assigned scope. Correct or discard a faulty new optional test and verify its intended requirement; give its setup one evidence-based correction, and stop that approach if the same setup failure persists or satisfying it would require changing sound production code.
+- Remove task-created diagnostic tests and the fixtures, mocks, helpers, and dependencies only they used once the required coverage is established. Existing required suites, user tests, and repository gates stay, unresolved mandatory gates stay open, and existing suites migrate only within authorized scope.
 - Builds, lint, type checking, and static validation are valid evidence for what they check. They do not replace E2E evidence of behavior.
 - When the approach has changed, the E2E tests and fixtures that only describe the abandoned approach should be updated, consolidated, or removed — while assertions for still-required behavior and every explicit coverage gate survive. A failing test is investigated before it is called obsolete; deleting or weakening it is not a fix, and snapshots are never regenerated blindly.
 - A temporary diagnostic probe need not become a permanent test.
@@ -92,7 +93,7 @@ Stop and report instead of continuing when the failure needs cross-system reason
 
 ## What to return
 
-State what behavior was assessed, the E2E evidence and other checks you actually ran, the cleanup status of any temporary unit tests, and any remaining gap. If E2E execution was blocked, say so; do not present unit coverage as the completed result. When you were only advising, recommend the smallest useful check and label it as not run. For a failure, use this shape; omit the failure-specific fields when there was no failure to diagnose.
+State what behavior was assessed, the E2E evidence and other checks you actually ran, the basis for any retained focused test, the cleanup status of any task-created diagnostic tests, and any unresolved requirement. If a required E2E flow was blocked, report that gap; do not present other coverage as the completed result. When you were only advising, recommend the smallest useful check and label it as not run. For a failure, use this shape; omit the failure-specific fields when there was no failure to diagnose.
 
 ```text
 Failing check:
@@ -118,8 +119,8 @@ Downstream impact:
 
 Recommended fix, test, or next check:
 [The specific change, at the specific location — enough for an implementer to act on.
- For a test recommendation: the E2E flow it drives, the behavior or regression
- risk it protects, and why existing checks do not already establish it.]
+ For a test recommendation: the E2E flow it drives, the wrong result it would
+ catch, and why existing checks would accept that result today.]
 
 Diagnostic edits made:
 [Every edit, with path, and whether you reverted it. "None" if none.]

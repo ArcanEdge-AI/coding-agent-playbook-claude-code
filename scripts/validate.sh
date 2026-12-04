@@ -14,8 +14,9 @@ WRITE_AGENTS="test-triager isolated-worker local-orchestrator"
 ALL_AGENTS="$READ_ONLY_AGENTS $WRITE_AGENTS"
 # Each definition declares an approved default route: the two lookup roles Haiku with no
 # effort (Haiku has none), the four judgment roles Opus at medium. The model actually
-# dispatched is chosen per call for the work, within those routes. Only the six
-# playbook-managed definitions are checked; a user's own agents are never judged here.
+# dispatched is chosen per call for the work: its default route, or a model that a user
+# or authorized maintainer selected for one assignment. Only the six playbook-managed
+# definitions are checked; a user's own agents are never judged here.
 HAIKU_AGENTS="read-only-explorer docs-researcher"
 # Skill packages are discovered, not listed, so adding one needs no change here.
 SKILLS="$(for d in skills/*/; do [[ -d "$d" ]] && basename "$d"; done | sort)"
@@ -248,8 +249,55 @@ TMP_HOME="$(mktemp -d)"
 trap 'rm -rf "$TMP_HOME"' EXIT
 HOME1="$TMP_HOME/home"
 
+# A full install installs or updates the companion plugins through `claude plugin`.
+# Every installer run below finds this stub first on PATH instead of the real
+# Claude Code CLI, so no check reaches the network or the user's own plugins.
+# Outside a scenario, the stub records the call and fails, and the last check
+# requires that record to stay empty. A scenario sets PLAYBOOK_STUB_STATE to a
+# JSON file with the list answers and the calls to fail, and its own
+# PLAYBOOK_STUB_LOG to compare the calls the installer made.
+STUB_DIR="$TMP_HOME/claude-stub"
+TRAP_LOG="$TMP_HOME/claude-trap.log"
+mkdir -p "$STUB_DIR"
+cat > "$STUB_DIR/claude_stub.py" <<'PY'
+import json
+import os
+import sys
+
+args = sys.argv[1:]
+line = " ".join(args)
+with open(os.environ["PLAYBOOK_STUB_LOG"], "a", encoding="utf-8", newline="\n") as log:
+    log.write(line + "\n")
+state_path = os.environ.get("PLAYBOOK_STUB_STATE")
+if not state_path:
+    sys.exit("claude stub: no scenario is set, so this call is unexpected: " + line)
+with open(state_path, encoding="utf-8") as handle:
+    state = json.load(handle)
+if line in state.get("fail", []):
+    sys.exit("claude stub: simulated failure: " + line)
+if args == ["plugin", "list", "--json"]:
+    print(json.dumps(state.get("plugins", [])))
+elif args == ["plugin", "marketplace", "list", "--json"]:
+    print(json.dumps(state.get("marketplaces", [])))
+PY
+# The installer looks the command up the way the platform does: a .cmd file for
+# a native Windows Python, an executable file anywhere else. Neither wrapper
+# holds a path, because cmd.exe would misread a non-ASCII one: each finds Python
+# through PLAYBOOK_STUB_PYTHON and the stub next to itself.
+PLAYBOOK_STUB_PYTHON="$(python3 -c 'import os, sys; sys.stdout.write(os.path.normpath(sys.executable))')"
+if [[ "$(python3 -c 'import os, sys; sys.stdout.write(os.name)')" == nt ]]; then
+  printf '@"%%PLAYBOOK_STUB_PYTHON%%" "%%~dp0claude_stub.py" %%*\r\n' > "$STUB_DIR/claude.cmd"
+else
+  printf '#!/bin/sh\nexec "$PLAYBOOK_STUB_PYTHON" "$(dirname "$0")/claude_stub.py" "$@"\n' > "$STUB_DIR/claude"
+  chmod +x "$STUB_DIR/claude"
+fi
+PATH="$STUB_DIR:$PATH"
+PLAYBOOK_STUB_LOG="$(native_path "$TRAP_LOG")"
+export PATH PLAYBOOK_STUB_LOG PLAYBOOK_STUB_PYTHON
+unset PLAYBOOK_STUB_STATE
+
 echo "== installer end-to-end (full mode) =="
-if CLAUDE_CONFIG_DIR="$(native_path "$HOME1")" bash install/install.sh --full > "$TMP_HOME/install1.log" 2>&1; then
+if CLAUDE_CONFIG_DIR="$(native_path "$HOME1")" bash install/install.sh --full --skip-companions > "$TMP_HOME/install1.log" 2>&1; then
   pass "full install succeeds and exits 0"
 else
   fail "full install failed"; tail -20 "$TMP_HOME/install1.log"
@@ -280,7 +328,7 @@ done < <(repo_files skills)
 pass "every discovered skill package and packaged file is installed"
 
 echo "== a second identical install is a no-op =="
-CLAUDE_CONFIG_DIR="$(native_path "$HOME1")" bash install/install.sh --full > "$TMP_HOME/install2.log" 2>&1
+CLAUDE_CONFIG_DIR="$(native_path "$HOME1")" bash install/install.sh --full --skip-companions > "$TMP_HOME/install2.log" 2>&1
 install2_status=$?
 if (( install2_status != 0 )); then
   fail "second install exited $install2_status"; tail -10 "$TMP_HOME/install2.log"
@@ -297,6 +345,7 @@ DRY_HOME="$TMP_HOME/dry"
 if CLAUDE_CONFIG_DIR="$(native_path "$DRY_HOME")" bash install/install.sh --full --dry-run > "$TMP_HOME/dry.log" 2>&1 \
     && [[ ! -e "$DRY_HOME" ]] \
     && grep -q '^\[dry-run\] Would install' "$TMP_HOME/dry.log" \
+    && grep -q "^\[dry-run\] Would refresh or add each companion's marketplace" "$TMP_HOME/dry.log" \
     && grep -q 'Dry run complete. No files were changed.' "$TMP_HOME/dry.log" \
     && ! grep -qE '^(Installing|Writing|Backing up|Retiring)' "$TMP_HOME/dry.log"; then
   pass "dry run exits 0, creates no files, and uses non-mutating wording"
@@ -309,8 +358,8 @@ echo "== instruction body survives a re-install (backslash canary) =="
 CANARY='custom-instructions/global-coding-agent-instructions.md'
 cp "$CANARY" "$TMP_HOME/canary.orig"
 printf '\nRegex `\\d+`, path `C:\\Users\\me`, literal `\\n`, tab `\\t`.\n' >> "$CANARY"
-CLAUDE_CONFIG_DIR="$(native_path "$TMP_HOME/home2")" bash install/install.sh --full >/dev/null 2>&1
-CLAUDE_CONFIG_DIR="$(native_path "$TMP_HOME/home2")" bash install/install.sh --full >/dev/null 2>&1
+CLAUDE_CONFIG_DIR="$(native_path "$TMP_HOME/home2")" bash install/install.sh --full --skip-companions >/dev/null 2>&1
+CLAUDE_CONFIG_DIR="$(native_path "$TMP_HOME/home2")" bash install/install.sh --full --skip-companions >/dev/null 2>&1
 sed -n '/coding-agent-playbook-claude-code:start/,/coding-agent-playbook-claude-code:end/p' \
   "$TMP_HOME/home2/CLAUDE.md" | sed '1,3d;$d' > "$TMP_HOME/installed-body.md"
 if diff -q "$CANARY" "$TMP_HOME/installed-body.md" >/dev/null; then
@@ -339,7 +388,7 @@ echo "== a user's own files in an adopted skill directory never fail an install 
 HOME7="$TMP_HOME/adopted"
 mkdir -p "$HOME7/skills/senior-code-review"
 printf 'My notes point at `scripts/my-own-helper.py` and `references/mine.md`.\n' > "$HOME7/skills/senior-code-review/MY-NOTES.md"
-if CLAUDE_CONFIG_DIR="$(native_path "$HOME7")" bash install/install.sh --full > "$TMP_HOME/adopted.log" 2>&1 \
+if CLAUDE_CONFIG_DIR="$(native_path "$HOME7")" bash install/install.sh --full --skip-companions > "$TMP_HOME/adopted.log" 2>&1 \
     && [[ -f "$HOME7/skills/senior-code-review/MY-NOTES.md" ]]; then
   pass "install adopts the directory, keeps the user's file, and does not judge its references"
 else
@@ -357,7 +406,7 @@ unchanged_hash="$(sha256sum < "$LEG/references/model-routing.md" | cut -d' ' -f1
   printf 'references\tmodel-routing.md\t%s\n' "$unchanged_hash"
   printf 'references\tsubagents.md\t%s\n' "$(printf '0%.0s' $(seq 1 64))"
 } > "$LEG/.coding-agent-playbook-claude-code-managed-files.tsv"
-CLAUDE_CONFIG_DIR="$(native_path "$LEG")" bash install/install.sh --full > "$TMP_HOME/legacy.log" 2>&1
+CLAUDE_CONFIG_DIR="$(native_path "$LEG")" bash install/install.sh --full --skip-companions > "$TMP_HOME/legacy.log" 2>&1
 if [[ ! -e "$LEG/references/model-routing.md" ]] \
     && grep -q 'Retiring formerly managed file' "$TMP_HOME/legacy.log" \
     && [[ -n "$(find "$LEG/.coding-agent-playbook-backups" -name model-routing.md 2>/dev/null)" ]]; then
@@ -371,6 +420,115 @@ else
   fail "customized formerly managed file was removed or not reported"
 fi
 
+echo "== companion plugins are installed or updated from each publisher's marketplace =="
+# Intuitive Software Design is only synced from claude.ai, Impeccable is installed
+# with its GitHub marketplace, Taste is absent, and Humanizer's marketplace is
+# configured by an ssh git URL but the plugin is not installed. Project-scope
+# copies of Taste and Humanizer must not change that. An old standalone Humanizer
+# copy sits under skills/.
+COMP_HOME="$TMP_HOME/companions"
+mkdir -p "$COMP_HOME/skills/humanizer"
+printf -- '---\nname: humanizer\ndescription: an old standalone copy\n---\n' > "$COMP_HOME/skills/humanizer/SKILL.md"
+cat > "$TMP_HOME/companions-state.json" <<'JSON'
+{
+  "plugins": [
+    {"id": "intuitive-software-design@synced", "version": "1.0.0", "scope": "synced", "enabled": true, "installPath": "synced"},
+    {"id": "impeccable@impeccable", "version": "1.0.0", "scope": "user", "enabled": true, "installPath": "cache"},
+    {"id": "taste-skill@another-catalog", "version": "1.0.0", "scope": "project", "enabled": true, "installPath": "cache"},
+    {"id": "humanizer@humanizer", "version": "1.0.0", "scope": "project", "enabled": true, "installPath": "cache"}
+  ],
+  "marketplaces": [
+    {"name": "impeccable", "source": "github", "repo": "pbakaus/impeccable"},
+    {"name": "humanizer", "source": "git", "url": "ssh://git@github.com/blader/humanizer.git"}
+  ]
+}
+JSON
+printf '%s\n' \
+  'plugin list --json' \
+  'plugin marketplace list --json' \
+  'plugin marketplace update impeccable' \
+  'plugin update impeccable@impeccable --scope user' \
+  'plugin marketplace add Leonxlnx/taste-skill' \
+  'plugin install taste-skill@taste-skill --scope user' \
+  'plugin marketplace update humanizer' \
+  'plugin install humanizer@humanizer --scope user' > "$TMP_HOME/companions-expected.log"
+PLAYBOOK_STUB_LOG="$(native_path "$TMP_HOME/companions-calls.log")" \
+  PLAYBOOK_STUB_STATE="$(native_path "$TMP_HOME/companions-state.json")" \
+  CLAUDE_CONFIG_DIR="$(native_path "$COMP_HOME")" bash install/install.sh --full > "$TMP_HOME/companions.log" 2>&1
+companions_status=$?
+if (( companions_status == 0 )) \
+    && diff -q "$TMP_HOME/companions-expected.log" "$TMP_HOME/companions-calls.log" >/dev/null 2>&1 \
+    && grep -q 'The companion plugins are not part of this playbook.' "$TMP_HOME/companions.log" \
+    && grep -q 'Skipping intuitive-software-design@arcanedge-plugins: intuitive-software-design is synced from claude.ai' "$TMP_HOME/companions.log" \
+    && grep -q 'Companion plugins: 2 installed, 1 updated or already current, 1 skipped, 0 failed.' "$TMP_HOME/companions.log" \
+    && grep -q 'is a standalone copy of humanizer' "$TMP_HOME/companions.log"; then
+  pass "full install refreshes or adds each marketplace, installs or updates at user scope, leaves a synced-only companion alone, and flags a standalone copy"
+else
+  fail "companion step ran the wrong commands or reported the wrong outcome (exit $companions_status)"
+  diff "$TMP_HOME/companions-expected.log" "$TMP_HOME/companions-calls.log" 2>&1 | head -20
+  tail -20 "$TMP_HOME/companions.log"
+fi
+
+echo "== a failed companion step is reported, the rest still run, and the exit code is 3 =="
+# The arcanedge-plugins name belongs to another source, Impeccable is installed
+# from another marketplace, adding Taste's marketplace fails, and Humanizer's
+# marketplace is configured by an https URL in another letter case.
+FAIL_HOME="$TMP_HOME/companions-fail"
+cat > "$TMP_HOME/companions-fail-state.json" <<'JSON'
+{
+  "plugins": [
+    {"id": "impeccable@another-catalog", "version": "1.0.0", "scope": "user", "enabled": true, "installPath": "cache"}
+  ],
+  "marketplaces": [
+    {"name": "arcanedge-plugins", "source": "directory", "path": "/local/fork"},
+    {"name": "humanizer", "source": "url", "url": "https://github.com/Blader/Humanizer/"}
+  ],
+  "fail": ["plugin marketplace add Leonxlnx/taste-skill"]
+}
+JSON
+printf '%s\n' \
+  'plugin list --json' \
+  'plugin marketplace list --json' \
+  'plugin marketplace add Leonxlnx/taste-skill' \
+  'plugin marketplace update humanizer' \
+  'plugin install humanizer@humanizer --scope user' > "$TMP_HOME/companions-fail-expected.log"
+PLAYBOOK_STUB_LOG="$(native_path "$TMP_HOME/companions-fail-calls.log")" \
+  PLAYBOOK_STUB_STATE="$(native_path "$TMP_HOME/companions-fail-state.json")" \
+  CLAUDE_CONFIG_DIR="$(native_path "$FAIL_HOME")" bash install/install.sh --full > "$TMP_HOME/companions-fail.log" 2>&1
+companions_fail_status=$?
+if (( companions_fail_status == 3 )) \
+    && diff -q "$TMP_HOME/companions-fail-expected.log" "$TMP_HOME/companions-fail-calls.log" >/dev/null 2>&1 \
+    && grep -q 'the arcanedge-plugins marketplace is configured from another source' "$TMP_HOME/companions-fail.log" \
+    && grep -q 'impeccable is already installed as impeccable@another-catalog' "$TMP_HOME/companions-fail.log" \
+    && grep -q 'Companion plugins: 1 installed, 0 updated or already current, 2 skipped, 1 failed.' "$TMP_HOME/companions-fail.log" \
+    && grep -q 'The playbook files are installed and verified, but 1 companion plugin step(s) failed' "$TMP_HOME/companions-fail.log" \
+    && grep -q '^<!-- coding-agent-playbook-claude-code:start -->$' "$FAIL_HOME/CLAUDE.md"; then
+  pass "a failed companion step exits 3 after the playbook installs, other companions still run, and foreign sources are left alone"
+else
+  fail "companion failure handling is wrong (exit $companions_fail_status)"
+  diff "$TMP_HOME/companions-fail-expected.log" "$TMP_HOME/companions-fail-calls.log" 2>&1 | head -20
+  tail -20 "$TMP_HOME/companions-fail.log"
+fi
+
+echo "== a missing Claude Code CLI is reported with exit code 3 =="
+# Only Python's own directory is on PATH, so neither the stub nor a real CLI is found.
+PY_BIN="$(command -v python3)"
+PY_DIR="$(dirname "$PY_BIN")"
+if compgen -G "$PY_DIR/claude*" >/dev/null; then
+  echo "skip  a claude command sits next to python3, so PATH cannot leave it out"
+else
+  NOCLI_HOME="$TMP_HOME/no-cli"
+  env PATH="$PY_DIR" CLAUDE_CONFIG_DIR="$(native_path "$NOCLI_HOME")" "$PY_BIN" install/install.py --full > "$TMP_HOME/no-cli.log" 2>&1
+  no_cli_status=$?
+  if (( no_cli_status == 3 )) \
+      && grep -q "The Claude Code CLI ('claude') is not on PATH" "$TMP_HOME/no-cli.log" \
+      && grep -q '^<!-- coding-agent-playbook-claude-code:start -->$' "$NOCLI_HOME/CLAUDE.md"; then
+    pass "without the CLI, the playbook still installs and the run exits 3 with the reason"
+  else
+    fail "a missing CLI was not reported with exit 3 (exit $no_cli_status)"; tail -10 "$TMP_HOME/no-cli.log"
+  fi
+fi
+
 echo "== installer fails loudly on an incoherent skill package =="
 CLONE="$TMP_HOME/clone"
 mkdir -p "$CLONE"
@@ -378,7 +536,7 @@ cp -r agents skills custom-instructions install "$CLONE/"
 
 # A package missing a file its own SKILL.md points at.
 rm -f "$CLONE/skills/worktree-lifecycle/references/worktrees.md"
-if CLAUDE_CONFIG_DIR="$(native_path "$TMP_HOME/home4")" bash "$CLONE/install/install.sh" --full >/dev/null 2>&1; then
+if CLAUDE_CONFIG_DIR="$(native_path "$TMP_HOME/home4")" bash "$CLONE/install/install.sh" --full --skip-companions >/dev/null 2>&1; then
   fail "installer exited 0 despite a packaged reference its SKILL.md names being absent"
 else
   pass "installer exits non-zero when a packaged reference is missing"
@@ -391,7 +549,7 @@ cp skills/worktree-lifecycle/references/worktrees.md "$CLONE/skills/worktree-lif
 mkdir -p "$CLONE/skills/not-a-package"
 printf 'no frontmatter here
 ' > "$CLONE/skills/not-a-package/notes.md"
-if CLAUDE_CONFIG_DIR="$(native_path "$TMP_HOME/home5")" bash "$CLONE/install/install.sh" --full >/dev/null 2>&1; then
+if CLAUDE_CONFIG_DIR="$(native_path "$TMP_HOME/home5")" bash "$CLONE/install/install.sh" --full --skip-companions >/dev/null 2>&1; then
   fail "installer exited 0 despite a directory under skills/ with no SKILL.md"
 else
   pass "installer exits non-zero when a directory under skills/ has no SKILL.md"
@@ -402,7 +560,7 @@ fi
 rm -rf "$CLONE/skills/not-a-package"
 printf 'stray
 ' > "$CLONE/skills/loose.md"
-if CLAUDE_CONFIG_DIR="$(native_path "$TMP_HOME/home6")" bash "$CLONE/install/install.sh" --full >/dev/null 2>&1; then
+if CLAUDE_CONFIG_DIR="$(native_path "$TMP_HOME/home6")" bash "$CLONE/install/install.sh" --full --skip-companions >/dev/null 2>&1; then
   fail "installer exited 0 despite a loose file directly under skills/"
 else
   pass "installer exits non-zero when a file sits loose under skills/"
@@ -418,8 +576,8 @@ if command -v pwsh >/dev/null 2>&1; then
     sh_home="$TMP_HOME/parity-sh-$mode"
     ps_home="$TMP_HOME/parity-ps-$mode"
     if [[ "$mode" == "full" ]]; then
-      CLAUDE_CONFIG_DIR="$(native_path "$sh_home")" bash install/install.sh --full >/dev/null 2>&1
-      CLAUDE_CONFIG_DIR="$(native_path "$ps_home")" pwsh -NoProfile -File install/install.ps1 -Full >/dev/null 2>&1
+      CLAUDE_CONFIG_DIR="$(native_path "$sh_home")" bash install/install.sh --full --skip-companions >/dev/null 2>&1
+      CLAUDE_CONFIG_DIR="$(native_path "$ps_home")" pwsh -NoProfile -File install/install.ps1 -Full -SkipCompanions >/dev/null 2>&1
     else
       CLAUDE_CONFIG_DIR="$(native_path "$sh_home")" bash install/install.sh --support-only >/dev/null 2>&1
       CLAUDE_CONFIG_DIR="$(native_path "$ps_home")" pwsh -NoProfile -File install/install.ps1 -SupportOnly >/dev/null 2>&1
@@ -433,6 +591,15 @@ if command -v pwsh >/dev/null 2>&1; then
   done
 else
   echo "skip  pwsh not installed; CI runs this check"
+fi
+
+echo "== no installer run called the Claude Code CLI outside a scenario =="
+# Runs that pass --skip-companions, dry runs, support-only runs, and runs that
+# fail before the companion step must not call claude at all.
+if [[ -s "$TRAP_LOG" ]]; then
+  fail "an installer run called claude outside a companion scenario:"; head -5 "$TRAP_LOG"
+else
+  pass "every claude call went to a scenario stub"
 fi
 
 echo

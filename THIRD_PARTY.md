@@ -1,10 +1,10 @@
 # Third-Party Skills and Credits
 
-The playbook's original material, including every bundled skill package, is MIT-licensed under [LICENSE](LICENSE). This repository bundles no third-party skill code. Download each companion below separately from its official Claude distribution, where it keeps its own license, notices, and updates, and keep it on its latest version; [INSTALL.md](INSTALL.md#companion-plugins) explains how.
+The playbook's original material, including every bundled skill package, is MIT-licensed under [LICENSE](LICENSE). This repository bundles no third-party skill code. Each companion below downloads separately from its official Claude distribution, where it keeps its own license, notices, and updates. A full install of the playbook installs or updates each one to its latest version through Claude Code's own plugin commands; [INSTALL.md](INSTALL.md#companion-plugins) explains how, and how to do it yourself.
 
 ## Companion skills and plugins
 
-Checked on 2026-11-03 against each project's published Claude Code marketplace manifest and the claude.ai plugin catalog.
+Checked on 2026-11-03 against each project's published Claude Code marketplace manifest and the claude.ai plugin catalog. The marketplace manifests were checked again on 2026-12-04.
 
 | Companion | Credit | License | Official Claude distribution |
 | --- | --- | --- | --- |

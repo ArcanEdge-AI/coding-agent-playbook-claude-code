@@ -57,7 +57,7 @@ Resolve the task mode first: assessment-only work reports findings without sourc
    - timeout gaps
    - obvious auth checks
    - webhook validation gaps
-6. When authorized API behavior changes are made, add or update E2E tests through the supported API entry points; any unit test created along the way is temporary; once passing E2E coverage carries its still-required assertions, remove it and the support code only it used (see the `production-testing-qa` skill). In assessment mode, report coverage gaps.
+6. When authorized API behavior changes are made, check the existing coverage first, and add or update an E2E test through the supported API entry points only for a credible wrong result the existing checks would accept; remove task-created diagnostic tests and the support code only they used once passing coverage carries their required assertions (see the `production-testing-qa` skill). In assessment mode, report coverage gaps.
 7. Document breaking-change risks separately.
 8. Update API docs for authorized API changes; in assessment mode, report documentation gaps.
 

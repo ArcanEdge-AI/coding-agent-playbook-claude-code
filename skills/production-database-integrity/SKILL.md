@@ -63,7 +63,7 @@ Resolve the task mode first: assessment-only work reports findings without sourc
 5. Classify findings as Blocker, High, Medium, or Low.
 6. Recommend constraints, indexes, or migration changes.
 7. In authorized remediation, implement only safe non-destructive changes. For an assessment, report proposed changes without modifying source, schema, or data.
-8. For authorized data-integrity behavior changes, add or update E2E tests through supported entry points with the real persistence layer; any unit test created along the way is temporary; once passing E2E coverage carries its still-required assertions, remove it and the support code only it used (see the `production-testing-qa` skill). Report missing coverage during an assessment.
+8. For authorized data-integrity behavior changes, check the existing coverage first, and add or update an E2E test through supported entry points with the real persistence layer only for a credible wrong result the existing checks would accept; remove task-created diagnostic tests and the support code only they used once passing coverage carries their required assertions (see the `production-testing-qa` skill). Report missing coverage during an assessment.
 9. Report rollback and deployment implications; update project notes only for authorized changes or requested artifacts.
 
 ## Severity guidance

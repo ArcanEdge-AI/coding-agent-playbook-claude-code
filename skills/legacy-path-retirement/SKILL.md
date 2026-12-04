@@ -104,7 +104,7 @@ When implementation is authorized:
 - test the meaningful failures and safeguards that are affected: authorization, invalid input, reference integrity, and cleanup
 - confirm that duplicate writes, competing sources of truth, and wiring to the retired path are gone from the affected surface
 
-Keep the required regression assertions in E2E coverage of the accepted contract, and replace tests that only enforce obsolete behavior with the relevant E2E cases. Every unit test created for the change is temporary, whatever its purpose; none remains in the completed change. Remove each one, and the support code only it used, once passing E2E coverage carries its still-required assertions. Migrate existing non-E2E tests only within authorized scope, and never change an authoritative acceptance requirement just to get a pass.
+Verify the accepted contract through existing supported entry points. Retain E2E cases by default, and add a case only for a credible wrong result the remaining checks would accept. A lasting focused test requires an explicit repository policy for a specified rule that is impractical to exercise adequately at a supported entry point. Before you replace tests that only enforce obsolete behavior, or remove task-created diagnostic tests and the support code only they used, preserve the still-required assertions in passing coverage. Keep migration of existing suites within authorized scope, keep mandatory gates open until they pass, and never change an authoritative acceptance requirement just to get a pass.
 
 ## 7. Record the outcome
 

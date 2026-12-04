@@ -49,9 +49,10 @@ Run the checks that actually cover your change, then say exactly what you ran an
 - Start with the narrowest relevant check — the single test, the single file. Run a focused check when it answers a question or prevents rework, not the full suite after every edit.
 - Widen to the package or suite when the change's blast radius warrants it, and run the required affected checks after your last relevant edit.
 - Run the repository's own lint, format, and type checks when the project has them.
-- Retain only E2E tests. Add or extend an E2E test — one that drives the complete affected flow through its real UI, API, or CLI entry point, with the relevant dependencies and observable outcomes — only for important final behavior, a meaningful failure or boundary, or a realistic regression risk that existing checks do not establish. Prefer extending existing coverage.
-- Treat every unit test you write as temporary. Once passing E2E coverage carries its still-required assertions, remove it along with the fixtures, mocks, and helpers only it used. If you cannot get there, report the unit test as unfinished work, not as coverage.
-- When your change supersedes an approach, update or remove the tests and fixtures that only described it, keeping every still-required assertion. Existing non-E2E suites migrate only within the scope you were given, and existing required gates still run. Do not leave a diagnostic probe behind as a permanent test.
+- Reuse the existing checks first. Add or extend a test only for a concrete wrong result those checks would accept, and make it E2E — driving the affected flow through its real UI, API, or CLI entry point, with the relevant dependencies and observable outcomes — unless an explicit repository policy permits a focused test for that specific rule. Prefer extending an existing flow.
+- When a check fails, diagnose it against the intended behavior before you change production code. Correct or discard a faulty test you wrote, give a new harness at most one evidence-based setup correction, and preserve user tests and required gates.
+- Remove the diagnostic tests you created, with the fixtures, mocks, and helpers only they used, once the required behavior has passing coverage. If you cannot get there, report the gap as unfinished work, not as coverage.
+- When your change supersedes an approach, update or remove the tests and fixtures that only described it, keeping every still-required assertion. Existing suites migrate only within the scope you were given, and existing required gates still run. Do not leave a diagnostic probe behind as a permanent test.
 - When validation needs a running environment, reuse the project's established one rather than creating another. Recover it in dependency order through its supported lifecycle tools, using at most two recovery cycles unless the project runbook sets another finite limit, then report the blocker instead of creating new instances. Start browser tests with one worker when safe capacity is unverified or heavy jobs overlap. Tear down only what you started, on success and on failure; never stop shared services, delete persistent data, or prune images or caches.
 - If a check fails and you cannot fix it within your scope, report the failure with its output. Do not describe unrun checks as passing, and do not soften a failure into "should work." A mocked or partial check does not prove the complete integration works; say what it does prove.
 
@@ -106,9 +107,10 @@ Validation:
 - (one block per check; state explicitly if a relevant check was not run and why)
 
 Tests:
-[E2E tests added, updated, consolidated, or removed, each with the flow and the
- behavior or regression risk it protects; temporary unit tests written and removed;
- or "none needed" and why existing coverage suffices.]
+[Tests added, updated, consolidated, or removed, each with the flow and the
+ wrong result it catches that existing checks would miss; the basis for any
+ retained focused test; diagnostic tests written and removed; or "none needed"
+ and why existing coverage suffices.]
 
 Scope notes:
 [Anything you touched beyond the obvious target, and why it was necessary.]

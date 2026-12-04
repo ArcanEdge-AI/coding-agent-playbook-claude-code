@@ -110,7 +110,7 @@ Keep instruction authority separate from evidence of current behavior:
 3. Check established shared contracts and their supported consumers. Report a conflict with the requested change instead of silently preserving or discarding the contract.
 4. Choose the smallest safe change that satisfies the governing requirements and the compatibility they require.
 
-Ask the user only when the remaining decision materially affects architecture, behavior, data, safety, release timing, or user-visible output.
+Reuse applicable decisions, and resolve factual questions from project evidence. Ask the user when an essential fact remains unavailable, materially different outcomes require the user's choice, or an action still lacks authority. Hold the dependent action, and continue independent work.
 
 ### 8. Write copy-ready instructions per session
 
@@ -122,7 +122,7 @@ Include the resume target when useful: `claude --resume "Session Name"`.
 
 Match the combined blast radius: targeted E2E tests per feature, E2E coverage of the combined user flows and shared contracts, schema and migration checks, typechecking, build validation, and a final combined diff review.
 
-Retain E2E behavioral tests only. Every unit test any owner created is temporary, whatever its purpose; none remains in the completed change. Require each owner to remove its unit tests and their exclusive support code after passing E2E coverage carries their still-required assertions, failure and boundary cases included. Existing non-E2E suites migrate only within authorized scope, and required repository gates stay.
+Check for duplicate cases across owners: each proposed case must expose a credible wrong result the combined checks would miss. Retain E2E behavioral tests by default. A lasting focused test requires an explicit repository policy for a specified rule that is impractical to verify adequately at a supported entry point. Require each owner to remove its task-created diagnostic tests and their exclusive support code once their required assertions, failure and boundary cases included, have passing coverage. Existing tests and required repository gates stay.
 
 **Inspect the combined result yourself** before declaring the work compatible.
 
@@ -143,6 +143,6 @@ Reconcile every task-created auxiliary worktree before the final response — re
 
 ## Stop conditions
 
-Stop and report the limitation when the project directory or repository cannot be identified safely, relevant sessions are inaccessible and repository evidence cannot compensate, a destructive or production-affecting change needs approval, or two plausible resolutions materially differ and primary evidence does not settle it.
+Stop and report the limitation when the project directory or repository cannot be identified safely, relevant sessions are inaccessible and repository evidence cannot compensate, a destructive, production-affecting, or sensitive action still lacks applicable authorization or a separately required sign-off, or primary evidence and prior decisions leave materially different user outcomes that need the user's choice.
 
 **Do not implement code unless the user explicitly asks.** This skill's default role is coordination, conflict detection, sequencing, and integration planning.

@@ -72,7 +72,7 @@ Validation is proportional to the repository and the change. Consider:
 - a final review of the combined diff
 - explicit confirmation that no required development work is still outstanding
 
-Retain E2E behavioral tests only. Every unit test created for the feature is temporary, whatever its purpose; none remains in the completed feature. Before you consider the feature complete, remove those unit tests and the support code only they used, once passing E2E coverage carries their still-required assertions. Preserve required repository gates, and migrate existing non-E2E suites only within authorized scope.
+Reuse passing checks tied to the feature candidate. Retain E2E behavioral tests by default, and add a case only when it exposes a credible wrong result the other checks would miss. A lasting focused test needs an explicit repository policy for a specified rule that is impractical to cover adequately at a supported entry point. Before you consider the feature complete, remove task-created diagnostic tests and the support code only they used, once their required assertions have passing coverage. Preserve required repository gates and existing user tests.
 
 Do not use the long-lived integration branch as the workspace for assembling an unfinished feature. A passing subset of checks does not establish that the assembled feature is correct; report what ran, what it produced, and what did not run.
 

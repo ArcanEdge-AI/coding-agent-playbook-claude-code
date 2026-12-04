@@ -1,7 +1,8 @@
 param(
   [switch]$Full,
   [switch]$SupportOnly,
-  [switch]$DryRun
+  [switch]$DryRun,
+  [switch]$SkipCompanions
 )
 
 # Thin launcher: finds a Python 3 interpreter and runs install/install.py with
@@ -19,6 +20,7 @@ $InstallerArgs = @($Installer)
 if ($Full) { $InstallerArgs += "--full" }
 if ($SupportOnly) { $InstallerArgs += "--support-only" }
 if ($DryRun) { $InstallerArgs += "--dry-run" }
+if ($SkipCompanions) { $InstallerArgs += "--skip-companions" }
 
 $Launchers = @(
   @{ Command = "py"; Prefix = @("-3") },

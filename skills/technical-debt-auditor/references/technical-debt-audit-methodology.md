@@ -1,6 +1,6 @@
 # Technical Debt Audit Methodology Reference
 
-Methodology version: 1
+Methodology version: 2
 
 This file is the detailed execution authority for the `technical-debt-auditor` skill. The full source methodology is preserved below without removed phases or weakened requirements.
 
@@ -12,7 +12,7 @@ Apply these skill-level clarifications together with the source methodology:
 - On resume, recheck repository refs and working-tree state, compare a fresh inventory to the baseline, revalidate affected completed rows, and retain unchanged completed work.
 - Audit and remediation are separate authorization boundaries even when requested in one message.
 - GitNexus is an optional accelerator, not a prerequisite. Wherever the source methodology below tells you to use GitNexus, read it as "when a code-knowledge-graph tool such as GitNexus is available". The manual method is the default path: read source, configuration, and tests, search the repository, and trace imports, callers, registrations, and execution flows by hand. When no graph tool is available, record that in the Phase 3 coverage table and in the report's graph sections with N/A and the reason, and complete every graph-assisted step with the manual method.
-- Testing remediation targets end-to-end coverage: complete supported UI, API, or CLI flows through real entry points, with the relevant dependencies and observable outcomes, covering important rules, realistic regressions, meaningful failures, and boundaries. Do not recommend new permanent unit tests or isolated integration or contract suites as lasting coverage. A unit test written during remediation is temporary and is removed, with its exclusive support code, once passing end-to-end coverage carries its still-required assertions. Preserve existing required suites and repository gates, and migrate existing non-end-to-end tests only within authorized scope after replacement coverage passes.
+- Testing remediation starts from the existing checks and adds a case only for a credible wrong result they would accept. Retained behavioral coverage is end-to-end by default: supported UI, API, or CLI flows through real entry points, with the relevant dependencies and observable outcomes, covering important rules, realistic regressions, meaningful failures, and boundaries. Recommend a lasting focused test only where an explicit repository policy permits one for that specific rule. A diagnostic test written during remediation is temporary and is removed, with its exclusive support code, once passing coverage carries its required assertions. Preserve existing required suites and repository gates, and migrate existing tests only within authorized scope after replacement coverage passes.
 - The root session runs the batches described under Large Repository / Context Limit Handling by default. Use the `task-graph-orchestration` skill when batches carry genuine dependencies; never make a subagent mandatory.
 
 ---

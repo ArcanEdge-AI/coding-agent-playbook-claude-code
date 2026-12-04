@@ -38,7 +38,7 @@ A useful perspective is not a reason to launch a helper. Dispatch a role only wh
 | `senior-reviewer` | opus | medium | plan | Read, Grep, Glob, Bash | Reviewing a real artifact for defects, regressions, and risk before acceptance. |
 | `local-orchestrator` | opus | medium | default | Agent + read/write/web | One slice that genuinely fans out into independent parallel parts. |
 
-The model column is each definition's default for its typical work; the actual model is chosen per dispatch for the work assigned and passed on the call, within the approved routes — `haiku` for lookup and extraction, `opus` for judgment. Effort is set only in the definition, which is why there is exactly one definition per role rather than copies per effort level. Every leaf role lists `disallowedTools: Agent`, which is what actually prevents a third layer of nesting. `model-routing.md` explains the choice and what can override it.
+The model column is each definition's default for its typical work; the actual model is chosen per dispatch for the work assigned and passed on the call — by default `haiku` for lookup and extraction and `opus` for judgment, or the specific model a user or authorized maintainer selected for that one assignment. Effort is set only in the definition, which is why there is exactly one definition per role rather than copies per effort level. Every leaf role lists `disallowedTools: Agent`, which is what actually prevents a third layer of nesting. `model-routing.md` explains the choice and what can override it.
 
 Definitions live in `agents/` and install to the Claude Code home agents directory. A repository can override or add roles under `.claude/agents/`.
 
@@ -153,7 +153,7 @@ Verify:
 
 When two subagents disagree, resolve it with primary evidence: the code, the tests, the schema, the logs, the runtime behavior. Do not average their conclusions or prefer the more confident one.
 
-When a subagent fails, one retry with a sharper assignment is reasonable — after stating the failure evidence and what will change, and counting it against the allowance. A second identical failure is information — report the blocker rather than retrying again. Prefer a bounded correction or finishing the piece yourself over a chain of reviewers. A retry or a replacement stays within the approved routes, chosen by the root for the work; do not rescue a failing assignment by escalating to `fable` or by raising effort, and do not accept a substituted model as if it were the one you chose. A helper that finds its route unsuitable returns evidence and the blocker; it never changes its own settings or anyone else's.
+When a subagent fails, one retry with a sharper assignment is reasonable — after stating the failure evidence and what will change, and counting it against the allowance. A second identical failure is information — report the blocker rather than retrying again. Prefer a bounded correction or finishing the piece yourself over a chain of reviewers. A retry or a replacement stays on the default route the root chooses for the work, or on the user's selection for that assignment; do not rescue a failing assignment by escalating to `fable` or by raising effort, and do not accept a substituted model as if it were the one you chose. A helper that finds its route unsuitable returns evidence and the blocker; it never changes its own settings or anyone else's.
 
 Never accept a conclusion solely because it sounds confident.
 
