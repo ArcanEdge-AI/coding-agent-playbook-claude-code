@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Thin launcher: finds a Python 3 interpreter and runs install/install.py with
-# the same arguments (--full, --support-only, --dry-run). The Python file is the
-# only installer implementation; keep this launcher free of install logic.
+# the same arguments (--full, --support-only, --dry-run, --skip-companions). The
+# Python file is the only installer implementation; keep this launcher free of
+# install logic.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -4,7 +4,7 @@ This is the reference for choosing *how* to run a subagent. The companion docume
 
 The short version:
 
-> Decide first whether a helper is worth its cost at all. If it is, dispatch a bundled role, pass on the call the approved model the work needs, and let the role's frontmatter supply its effort. Keep the child's permissions and tools no broader than your own. Verify the result before you use it.
+> Decide first whether a helper is worth its cost at all. If it is, dispatch a bundled role, pass on the call the model the work needs — its default route, or the user's selection for that assignment — and let the role's frontmatter supply its effort. Keep the child's permissions and tools no broader than your own. Verify the result before you use it.
 
 Everything below is detail on those five sentences.
 
@@ -27,7 +27,7 @@ Choose each dispatch's model — including a retry, a replacement, and a leaf a 
 | Difficult debugging, coupled changes, substantial review, conflicting evidence | `opus` at `medium`, with a sharper, narrower assignment | More effort per turn is not what usually helps here; a smaller, better-specified question is. When that still is not enough, the work belongs in the next row. |
 | The hardest architecture questions and complex cross-system reasoning | The root session, on the model the user selected | Not delegated. The root's judgment must be the strongest in the task, and these are the decisions Section 8 of the skill keeps with it. |
 
-These are the approved routes. Each definition declares the default for its typical work:
+These are the default routes, used whenever no authorized per-task selection applies. Each definition declares the default for its typical work:
 
 | Role | Default `model` | `effort` | Typical delegated work |
 | --- | --- | --- | --- |
@@ -38,16 +38,18 @@ These are the approved routes. Each definition declares the default for its typi
 | `senior-reviewer` | `opus` | `medium` | Independent review of a real artifact. |
 | `local-orchestrator` | `opus` | `medium` | One slice with genuine fan-out, consolidated without losing findings. |
 
-The work decides the actual dispatch, and the per-call `model` is how you choose it. An Opus role asked only to extract or summarize — `test-triager` handed a log to condense, say — can be dispatched with `model: haiku`. Judgment work is never dispatched to Haiku: a review, a diagnosis, or an implementation on a lookup model is the confident-wrong-answer case the split exists to avoid. The choice never follows the main session's model, and it does not change with nesting depth.
+The work decides the actual dispatch, and the per-call `model` is how you choose it. An Opus role asked only to extract or summarize — `test-triager` handed a log to condense, say — can be dispatched with `model: haiku`. Judgment work never goes to Haiku by default: a review, a diagnosis, or an implementation on a lookup model is the confident-wrong-answer case the split exists to avoid. The choice never follows the main session's model, and it does not change with nesting depth.
 
-What is deliberately not a helper route:
+A user or authorized maintainer may select a specific model for one assignment, within the host's, the organization's, and the spending limits. Apply that selection first, for that assignment only, and pass it explicitly. It does not change the shipped defaults — that is a separate policy decision — and a model's availability alone grants no authority to substitute it or to raise cost. A selection cannot change effort: the `Agent` call has no effort parameter, so when the user asks for an effort the role's definition does not carry, say so instead of approximating it.
+
+What is deliberately not a default route:
 
 - **Sonnet.** Not because it is weak, but because effort lives in the definition: a per-call `sonnet` on a definition pinned to `medium` would run Sonnet below its own documented `high` default. One judgment route, on one model, keeps the effective settings honest.
 - **`high`, `xhigh`, and `max` on a helper.** Opus 5.5 is priced at twice Sonnet per token; `medium` is what makes it the cheaper completed task. The higher levels remove the ceiling on how much a subagent thinks per turn and, on delegated work the root verifies anyway, that spend buys little and consumes usage quickly, especially on a subscription plan. If a repository has measured that a specific role needs more, that is a repository-level decision to record in its `CLAUDE.md`, not something to vary per dispatch.
 - **Fable.** It belongs to the root session. Work that genuinely needs it is the fourth row: it stays with the root.
 - **Fast mode.** It is a main-session speed setting the user controls, not a helper route. Do not toggle it from inside a task.
 
-These are policy choices, not a measured ranking that holds for every repository. Change them through an explicit maintainer decision, not because a newer model appeared. The effort-support and default-effort facts were checked against Anthropic's Claude Code model documentation in September 2026; re-verify them before relying on a specific claim, because they change with each model generation.
+These are policy choices for the defaults, not a measured ranking that holds for every repository, and they do not override a user's explicit selection for one assignment. Change the defaults through an explicit maintainer decision, not because a newer model appeared. The effort-support and default-effort facts were checked against Anthropic's Claude Code model documentation in September 2026; re-verify them before relying on a specific claim, because they change with each model generation.
 
 ## How Claude Code actually resolves a subagent's model
 
@@ -133,7 +135,7 @@ Getting this right in your head matters, because an earlier version of this docu
 - `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=2` is a **tightening** of the default from 3 to 2, not an enablement. Setting `1` turns nesting off entirely.
 - Because the default is 3, the runtime by itself permits exactly the third layer this playbook forbids. The thing that actually enforces the cap is the leaf definitions carrying `disallowedTools: Agent`.
 
-A nested dispatch chooses its model the same way a direct one does: `local-orchestrator` passes each leaf the approved model its work needs, and the leaf's frontmatter supplies its effort. Depth controls authority and spawning; it never changes the approved routes.
+A nested dispatch chooses its model the same way a direct one does: `local-orchestrator` passes each leaf the model its work needs — the default route, or the user's selection for that assignment — and the leaf's frontmatter supplies its effort. Depth controls authority and spawning; it never changes how the model is chosen.
 
 Depth is also not the default. Ordinary assistance is flat: the root dispatches a helper, which does its bounded work without spawning. `local-orchestrator` is the one authorized nesting workflow, and the root chooses it explicitly for a slice with genuine fan-out.
 
@@ -196,7 +198,7 @@ Stop conditions:
 - The stated acceptance condition is met, with evidence you can check rather than a confident summary.
 - Claimed file paths and symbols exist and say what the result claims they say.
 - The child stayed inside its scope; no unrelated files changed.
-- The dispatch named a bundled role and passed an approved model chosen for the work; nothing indicates a forced or allowlist-substituted model.
+- The dispatch named a bundled role, or an agent type the user explicitly asked for, and passed a model explicitly — the default route for the work or the user's selection for that assignment; nothing indicates a forced or allowlist-substituted model.
 - The helper earned its cost: the benefit recorded before dispatch actually arrived, and the result is not something the root already had.
 - Any edits are minimal and traceable to the assignment, and did not add machinery the assignment did not call for.
 - Validation was actually run, or its absence is stated with a reason.
@@ -209,13 +211,15 @@ Never accept a subagent's conclusion because it sounds confident. Confidence is 
 
 A subagent must stop and report, and the root must not paper over it, when:
 
-- the task exceeds its bounded assignment or requires a decision reserved for the root
+- a necessary fact or a user-owned choice remains unresolved after checking the available evidence
+- conflicting evidence materially prevents the assigned conclusion
+- the task exceeds its bounded assignment, or a consequential architectural or cross-system decision exceeds the assigned review or implementation authority
 - the conclusion cannot be independently verified
 - the work becomes security-sensitive, destructive, or production-impacting
 - the route cannot be honored — the chosen model is blocked by an allowlist, `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` pins something else, or the effective model cannot be determined
-- the route is mismatched to the work — a lookup model was handed judgment work, or the assignment turned out to need reasoning the approved routes do not cover
+- the route is mismatched to the work — a lookup model was handed judgment work, or the assignment turned out to need reasoning its route does not cover
 
-A helper returns evidence and the blocker. It never changes its own model or effort, falls back silently to an inherited setting, or changes the root's or a peer's settings through a report. The root then decides: report the constraint and keep the work itself, correct the assignment, or re-dispatch on another approved route whose effective model it can verify, within the existing allowance and with the user's approval before any material cost expansion. Do not quietly accept a substituted answer as if it came from the chosen model, do not raise a role above `medium`, and do not escalate a failing child to `fable`; a bounded task a helper cannot finish on an approved route needs a sharper assignment or the root's own judgment, not a bigger model.
+A helper returns evidence and the blocker. It never changes its own model or effort, falls back silently to an inherited setting, or changes the root's or a peer's settings through a report. The root holds that assignment, continues the other authorized work, and then decides: report the constraint and keep the work itself, correct the assignment, or re-dispatch on a route whose effective model it can verify — the default for the work, or the user's selection for that assignment — within the existing allowance and with the user's approval before any material cost expansion. A specifically requested opinion or a required independent check stays outstanding until an eligible reviewer supplies it. Do not quietly accept a substituted answer as if it came from the chosen model, do not raise a role above `medium`, and do not escalate a failing child to `fable`; a bounded task a helper cannot finish on its route needs a sharper assignment or the root's own judgment, not a bigger model.
 
 ## What never gets delegated
 

@@ -1,6 +1,6 @@
 ---
 name: subagent-orchestration
-description: Use when considering or carrying out delegation to Claude Code subagents — deciding whether a helper is worth its cost at all, which role fits, which approved model the work needs, how to write an assignment that comes back usable, how to run several safely in parallel, and how to verify results before accepting them. Not needed to apply a role's perspective directly. Use multi-session-coordination instead when other independent Claude Code sessions already own related work.
+description: Use when considering or carrying out delegation to Claude Code subagents — deciding whether a helper is worth its cost at all, which role fits, which model the work needs, how to write an assignment that comes back usable, how to run several safely in parallel, and how to verify results before accepting them. Not needed to apply a role's perspective directly. Use multi-session-coordination instead when other independent Claude Code sessions already own related work.
 ---
 
 # Subagent Orchestration
@@ -35,6 +35,8 @@ Before the first dispatch, set a finite allowance of launches and retries within
 | Audit these many independent items, then consolidate. | `local-orchestrator` |
 | Design this. | You. Not delegable. |
 
+When the user explicitly asks for a specific agent type, use it, and keep its own instructions on the model you pass.
+
 One consequence of permission modes worth remembering: `senior-reviewer` runs in `plan` mode and **cannot reliably run tests, linters, type checkers, or builds** — those commands prompt or go to the classifier. When a review needs a suite executed, that is `test-triager`, which runs in `default`.
 
 ## 3. Choose the model for the work
@@ -48,15 +50,19 @@ Pick the model for what the helper is actually being asked to do, to minimize th
 | Difficult debugging, coupled changes, substantial review, conflicting evidence | `opus`, with a sharper, narrower assignment; if that is not enough, it is the next row |
 | The hardest architecture questions and complex cross-system reasoning | You, on the model the user selected. Not delegated |
 
-Each bundled definition declares the default for its typical work — `haiku` on the two lookup roles, `opus` with `effort: medium` on the four judgment roles — and the call selects the actual model: pass it explicitly every time, including on a retry, a replacement, and a leaf a `local-orchestrator` dispatches. An Opus role given only extraction or a summary can be dispatched on `haiku`; judgment work never goes to Haiku; `opus` and `fable` are not helper routes. The choice never follows the main session's model.
+These are the default routes. Each bundled definition declares the default for its typical work — `haiku` on the two lookup roles, `opus` with `effort: medium` on the four judgment roles — and the call selects the actual model: pass it explicitly every time, including on a retry, a replacement, and a leaf a `local-orchestrator` dispatches. An Opus role given only extraction or a summary can be dispatched on `haiku`; judgment work never goes to Haiku by default; `sonnet` and `fable` are not default routes. The choice never follows the main session's model.
+
+A user or authorized maintainer may select a specific model for one assignment, within the host's, the organization's, and the spending limits. Pass that model for that assignment only; changing the shipped defaults is a separate policy decision, and a model's availability alone grants no authority to substitute it or to raise cost. A selection cannot change effort, because the `Agent` call has no effort parameter: when the user asks for an effort the role's definition does not carry, say so instead of approximating it.
 
 Effort cannot be passed on the `Agent` call — only a definition sets it, and it overrides session effort while the subagent runs. So dispatch bundled roles, not built-in agent types, when reasoning depth matters; a `low`-effort session still gets `senior-reviewer` at `medium`. `medium` is Anthropic's documented default for Opus 5.5 and matches or exceeds Opus 5 at `high` there; `high`, `xhigh`, and `max` on a helper remove that economy and burn usage on work you verify regardless. Haiku has no effort levels.
 
-Keep your own session as the user configured it: do not change its model or effort, and do not toggle fast mode, for yourself or on a helper's behalf. Two things can silently change what actually runs: `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` ignores every definition's model and blocks the per-call model (and on Claude Code before v2.1.251, a plain `CLAUDE_CODE_SUBAGENT_MODEL` already outranked the call), and an organization allowlist can substitute. If either is in effect or you cannot tell what ran, report it and keep the work yourself rather than accepting a substituted model. Only you reassign a helper's route, within the approved routes, on task evidence, and within the allowance; a helper never changes its own. Never route a child to `fable`, and never raise effort, to rescue a failing assignment — sharpen it once, then bring the work back.
+Keep your own session as the user configured it: do not change its model or effort, and do not toggle fast mode, for yourself or on a helper's behalf. Two things can silently change what actually runs: `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` ignores every definition's model and blocks the per-call model (and on Claude Code before v2.1.251, a plain `CLAUDE_CODE_SUBAGENT_MODEL` already outranked the call), and an organization allowlist can substitute. If either is in effect or you cannot tell what ran, do not accept a substituted model: hold that assignment, continue the other authorized work, and report the missing route — or do the piece yourself when it does not need independent judgment. Only you reassign a helper's route, within the default routes or the user's selection for that assignment, on task evidence, and within the allowance; a helper never changes its own. Never route a child to `fable`, and never raise effort, to rescue a failing assignment — sharpen it once, then bring the work back.
 
 ## 4. Write the assignment
 
 The subagent sees only this — not your conversation, not the user's request, not the files you have open.
+
+Give each helper a bounded question or implementation slice with a defined result, and limit its inputs, access, permissions, write scope, workspace, and spending to the assignment. An expressly requested read-only review can cover the whole candidate, even when that opinion is the remaining deliverable. You keep integration, acceptance, and final delivery.
 
 ```text
 Goal:
@@ -102,7 +108,7 @@ Sequence only for a real dependency — the second genuinely cannot start withou
 
 Before parallel writers: confirm file ownership is disjoint. If it is not, serialize them. A separate worktree does not fix overlapping writes; it defers the conflict.
 
-Claude Code caps concurrent subagents (20 by default) and fails spawns past it. Treat that as backpressure — let running work finish instead of queuing speculative work. Every launch counts against your allowance; expand it only for a newly discovered dependency, an invalidated gate, or a changed user scope, and record why.
+Claude Code caps concurrent subagents (20 by default) and fails spawns past it. Treat that as backpressure — let running work finish instead of queuing speculative work. Every launch, retry, and replacement counts against your allowance; expand it only for a newly discovered dependency, an invalidated gate, or a changed user scope, record why, and get the user's approval immediately before a material cost expansion.
 
 ## 6. Nesting, if you use `local-orchestrator`
 
@@ -133,7 +139,9 @@ A returned result is a claim.
 
 When two subagents disagree, resolve it against primary evidence — code, tests, schemas, logs, runtime behavior. Do not prefer the more confident one.
 
-One retry with a sharper assignment is reasonable, after you state the failure evidence and what will change; it consumes the allowance and stays within the approved routes — a different model is not a substitute for a sharper assignment. A second identical failure is information: report the blocker. Prefer a bounded correction or finishing the piece yourself over a chain of reviewers, and never cancel required verification to finish sooner.
+One retry with a sharper assignment is reasonable, after you state the failure evidence and what will change; it consumes the allowance and stays on the default route for the work or the user's selection for that assignment — a different model is not a substitute for a sharper assignment. A second identical failure is information: report the blocker. Prefer a bounded correction or finishing the piece yourself over a chain of reviewers, and never cancel required verification to finish sooner.
+
+Require independent verification for consequential changes to access boundaries, irreversible migrations, changes of comparable risk, and any repository-mandated review. Choose evidence or a qualified reviewer appropriate to that risk, keep separate human approvals in place, and report an unmet gate when the required check is unavailable.
 
 Never accept a conclusion because it sounds confident.
 
@@ -151,4 +159,4 @@ One active auxiliary needs no extra approval; two or more need the user's. Befor
 
 ## 10. Report
 
-Lead with the outcome. State what changed or was answered, what validation ran and what it produced, anything still blocked, and — when helpers were used — which ones, what you accepted from them, and how the allowance was spent. Reconcile any helper still running: close an optional one whose output is no longer needed through the supported controls, preserving its useful output. Work you did directly gets no orchestration report.
+Lead with the outcome. State what changed or was answered, what validation ran and what it produced, anything still blocked, and — when helpers were used — which ones, what you accepted from them, and how the allowance was spent. Reconcile any helper still running: close an optional one whose output is no longer needed through the supported controls, preserving its useful output, and keep any required independent check open. Work you did directly gets no orchestration report.

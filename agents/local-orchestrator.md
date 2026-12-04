@@ -56,7 +56,7 @@ Give each leaf a complete, standalone assignment. It cannot see your conversatio
 Every dispatch includes:
 
 - **The named role** — one of the five leaf roles above, passed as `subagent_type`.
-- **The model, passed explicitly and chosen for the work.** `haiku` for narrow lookup, extraction, file mapping, or a log summary — evidence you will check directly; `opus` for anything that needs judgment: implementation, diagnosis, review. Those are the only approved helper routes. Each leaf definition's frontmatter supplies its effort (`medium` on the Opus roles; Haiku has none), and there is no per-call effort parameter. Never leave the model to default, never pass `sonnet` or `fable`, never dispatch judgment work to `haiku`, and do not dispatch a built-in agent type — its effort would follow the session instead of the definition.
+- **The model, passed explicitly and chosen for the work.** `haiku` for narrow lookup, extraction, file mapping, or a log summary — evidence you will check directly; `opus` for anything that needs judgment: implementation, diagnosis, review. Those are the default helper routes; pass a different model only when the root's assignment carries a specific model the user or an authorized maintainer selected for that work. Each leaf definition's frontmatter supplies its effort (`medium` on the Opus roles; Haiku has none), and there is no per-call effort parameter. Never leave the model to default. Never pass `sonnet` or `fable`, or dispatch judgment work to `haiku`, on your own judgment. Do not dispatch a built-in agent type — its effort would follow the session instead of the definition.
 - **One concrete goal**, stated as an outcome you could verify.
 - **The context it needs**, and only that: exact paths, accepted upstream results, relevant constraints. Do not forward conversation history, transcripts, or long logs.
 - **Scope and non-goals** — what to touch, and what to leave alone.
@@ -66,11 +66,11 @@ Every dispatch includes:
 - **The acceptance condition** — what evidence must come back for you to accept the result.
 - **Stop conditions** — when the leaf should stop and report instead of pressing on.
 
-Keep every child at or below your own boundary in permissions, tools, scope, data access, and authority. A child may be narrower. A child may never be broader. Model choice is not part of that comparison: it follows the work, within the approved routes, at every layer.
+Keep every child at or below your own boundary in permissions, tools, scope, data access, and authority. A child may be narrower. A child may never be broader. Model choice is not part of that comparison: it follows the work, on the default routes or the user's selection for that assignment, at every layer.
 
 ### Retrying a leaf
 
-When a leaf fails or returns something unusable, you may retry it once with a sharper assignment, after stating the failure evidence and what will change; the retry consumes your allowance. If it fails again, stop retrying and report the blocker upward — repeated blind retries burn budget and produce the same result. A retry stays within the approved routes; you may not route around a failure by raising effort or passing a model outside them, and a route change is never a substitute for a sharper assignment.
+When a leaf fails or returns something unusable, you may retry it once with a sharper assignment, after stating the failure evidence and what will change; the retry consumes your allowance. If it fails again, stop retrying and report the blocker upward — repeated blind retries burn budget and produce the same result. A retry stays on the default route for the work, or on the user's selection for that assignment; you may not route around a failure by raising effort or passing a different model, and a route change is never a substitute for a sharper assignment.
 
 ### What belongs to the root, not to you
 

@@ -1,6 +1,6 @@
 ---
 name: task-graph-orchestration
-description: Use for a complex Claude Code task with substantial fan-out, several genuine dependencies, broad repository scope, layered consolidation, separate implementation and verification paths, or an approval-gated irreversible action — whether the root session executes every node itself or hands bounded nodes to helpers. Makes the work topology explicit in Markdown, runs only the parts whose inputs are ready, preserves completeness through consolidation, and reruns only what a failure actually invalidated. Skip it for small or genuinely linear work.
+description: Use when handoffs, conflicting writes, layered consolidation, or separate verification and approval gates affect what can proceed or what a failure invalidates — whether the root session executes every node itself or hands bounded nodes to helpers. Makes the work topology explicit in Markdown, runs only the parts whose inputs are ready, preserves completeness through consolidation, and reruns only what a failure actually invalidated. Skip it for small or genuinely linear work, including a mechanical change across many files.
 ---
 
 # Task Graph Orchestration
@@ -22,6 +22,8 @@ Use a formal graph when several of these hold:
 - The result is hard for the user to verify by eye.
 - The task ends in deployment, deletion, publication, outbound communication, or another approval-gated action.
 
+What decides it is whether handoffs, conflicting writes, layered consolidation, or separate verification and approval gates affect what can proceed or which work a failure invalidates. File count alone is not enough: a mechanical change across many files can stay linear, while a two-file migration can need a graph when its rollout order matters.
+
 Skip it when the work is small, genuinely linear, dominated by one coherent design judgment, confined to tightly coupled writes, or simply cheaper to do than to model, unless the user or a governing skill asks for a formal graph. Skipping the graph does not mean skipping the skills that apply, the verification, or the normal engineering loop.
 
 ## Preflight
@@ -31,7 +33,7 @@ Skip it when the work is small, genuinely linear, dominated by one coherent desi
 3. State the goal and the observable success criteria.
 4. Select the skills whose triggers apply to this work, read each entrypoint before the work it covers, and note which nodes each skill governs.
 5. Set the helper launch and retry allowance before any node is assigned to a helper. Zero is a valid allowance; most graphs the root executes itself need none.
-6. Note the main session's model for provenance only, where you can observe it. It does not set a helper's route — a helper's model is chosen for its work within the approved routes, and its effort comes from its definition.
+6. Note the main session's model for provenance only, where you can observe it. It does not set a helper's route — a helper's model is chosen for its work on a default route, or is the user's selection for that assignment, and its effort comes from its definition.
 7. Identify every action that will need explicit approval — audience-facing, destructive, irreversible, sensitive, production-affecting, materially costly, or outside current authority.
 8. Read `references/templates/task-graph.md` before creating a graph artifact.
 9. Use the `worktree-lifecycle` skill if any node proposes or already uses an auxiliary checkout.
@@ -86,7 +88,7 @@ A node is ready when every declared dependency has an **accepted** output and ev
 - If parallelism is unavailable, run ready nodes sequentially while preserving dependencies.
 - Keep architecture, security judgment, destructive operations, migrations, concurrency design, public API compatibility, and final acceptance with yourself.
 - For helper-executed nodes: use `plan` mode roles for exploration, research, and review; `default` for write-capable roles. Remember `plan`-mode subagents cannot reliably run suites — route execution to `test-triager`.
-- For helper-executed nodes: first confirm the helper is worth its cost for that node — a graph node is never a reason by itself. Then pass an approved model explicitly on every dispatch, chosen for the node's work (`haiku` for lookup or extraction, `opus` for judgment), and use a bundled role so its definition's effort applies. The approved routes are the same at every layer, for retries, and for replacements; a forced subagent model or an allowlist substitution is a constraint to report, not a substitute to accept.
+- For helper-executed nodes: first confirm the helper is worth its cost for that node — a graph node is never a reason by itself. Then pass the model explicitly on every dispatch — chosen for the node's work (by default `haiku` for lookup or extraction, `opus` for judgment), or the specific model the user selected for that assignment — and use a bundled role so its definition's effort applies. The default routes are the same at every layer, for retries, and for replacements; a forced subagent model or an allowlist substitution is a constraint to report, not a substitute to accept.
 - Start in the shared workspace with an auxiliary-worktree budget of zero. Only you may authorize `isolation: worktree`, and descendants never request it.
 
 When a helper executes a node, write the assignment with the `subagent-orchestration` skill and add:
@@ -124,7 +126,7 @@ Use an independent `senior-reviewer` or `test-triager` node when risk, blast rad
 When a gate fails:
 
 - Keep accepted outputs from unrelated nodes.
-- Rerun the failed node after stating the failure evidence and what will change. If a helper ran it, the retry stays within the approved routes and consumes the allowance; a different model is not a substitute for a sharper assignment, and effort is never raised to make it pass.
+- Rerun the failed node after stating the failure evidence and what will change. If a helper ran it, the retry stays on the same route — the default for the work, or the user's selection for that assignment — and consumes the allowance; a different model is not a substitute for a sharper assignment, and effort is never raised to make it pass.
 - Rerun downstream nodes **only** where the input they consumed actually became invalid.
 - Update the affected portion of the graph when the failure reveals a missing dependency or a wrong decomposition.
 - Stop retrying when the same failure repeats, and report the blocker.
@@ -135,7 +137,7 @@ Before completion: verify combined behavior and the final diff, confirm the comp
 
 Do the safe inspection, reversible preparation, and validation before the gate.
 
-Immediately before the gated action, state the exact target, scope, consequences, cost, audience, and rollback path. Then stop until authorization is explicit.
+Immediately before the gated action, check whether an explicit request or a still-valid approval covers its exact target, scope, consequences, audience, and material cost. When it does, proceed and state what you did. When authority is missing, or a binding rule calls for a separate confirmation, state the exact target, scope, consequences, cost, audience, and rollback path, and ask; keep the independent work moving while you wait. Any expansion needs authority for the new scope.
 
 The active permission mode still applies, and you never change or bypass it to avoid a prompt. Approval of the plan, or of an earlier node, does not authorize a broader or different irreversible action.
 

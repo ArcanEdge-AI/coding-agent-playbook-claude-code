@@ -57,7 +57,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $home2 = Join-Path ([System.IO.Path]::GetTempPath()) ([System.Guid]::NewGuid().ToString())
           $env:CLAUDE_CONFIG_DIR = $home2
-          ./install/install.ps1 -Full
+          # The runner has no Claude Code CLI; scripts/validate.sh tests the
+          # companion plugin step against a stub.
+          ./install/install.ps1 -Full -SkipCompanions
           if ($LASTEXITCODE -ne 0) { throw "install.ps1 exited $LASTEXITCODE" }
           foreach ($p in @(
             'CLAUDE.md',
@@ -98,6 +100,6 @@ jobs:
           # error; a packaged reference its own SKILL.md names still is.
           Remove-Item -Force (Join-Path $clone 'skills/worktree-lifecycle/references/worktrees.md')
           $env:CLAUDE_CONFIG_DIR = Join-Path ([System.IO.Path]::GetTempPath()) ([System.Guid]::NewGuid().ToString())
-          & (Join-Path $clone 'install/install.ps1') -Full *> $null
-          if ($LASTEXITCODE -eq 0) { throw "install.ps1 exited 0 despite a missing packaged reference." }
-          Write-Host "install.ps1 correctly exits non-zero."
+          & (Join-Path $clone 'install/install.ps1') -Full -SkipCompanions *> $null
+          if ($LASTEXITCODE -ne 1) { throw "install.ps1 exited $LASTEXITCODE; a missing packaged reference must fail the playbook install with 1." }
+          Write-Host "install.ps1 correctly exits 1."

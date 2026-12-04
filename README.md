@@ -47,10 +47,10 @@ The easiest install path is to give this repository URL to your coding agent:
 ```text
 Install this globally: https://github.com/ArcanEdge-AI/coding-agent-playbook-claude-code
 
-Follow the repository's INSTALL.md exactly. Use full mode even when an older installation exists; do not infer support-only mode unless I explicitly request it. Preserve my existing instructions, back up anything you change, install the global instructions, the self-contained skill packages, and the custom subagents, then report the installed files and validation results. Then install or update the companion plugins INSTALL.md lists to their latest versions from their official sources.
+Follow the repository's INSTALL.md exactly. Use full mode even when an older installation exists; do not infer support-only mode unless I explicitly request it. Preserve my existing instructions, back up anything you change, and install the global instructions, the self-contained skill packages, and the custom subagents. Let the installer also download the companion plugins INSTALL.md lists from their official sources and install or update each one to its latest version. Then report the installed files, the validation results, and each companion's result.
 ```
 
-That is the intended public experience: users should not need to understand the file layout before installation. The agent should read `INSTALL.md`, clone or fetch the repository, install into user-level Claude Code configuration locations under the resolved Claude Code home, validate the result, install or update the companion plugins to their latest versions, and report what changed.
+That is the intended public experience: users should not need to understand the file layout before installation. The agent should read `INSTALL.md`, clone or fetch the repository, install into user-level Claude Code configuration locations under the resolved Claude Code home, validate the result, let the installer install or update the companion plugins to their latest versions through Claude Code's own plugin commands, and report what changed.
 
 Support-only is an explicit pointer-only configuration, not an update mode. Use it only when the user confirms the global instructions already live in their global `CLAUDE.md` manually:
 
@@ -86,7 +86,7 @@ bash install/install.sh --full
 pwsh -ExecutionPolicy Bypass -File install/install.ps1 -Full
 ```
 
-Support-only mode is `--support-only` (`-SupportOnly` for the PowerShell launcher). A dry run reports every step with `Would ...` wording and creates nothing:
+In full mode, once the playbook files are installed and verified, the installer also downloads the companion plugins: it runs Claude Code's own `claude plugin` commands to install each missing companion and update each installed one to the latest version its publisher's marketplace lists. Pass `--skip-companions` (`-SkipCompanions`) to leave them alone. Support-only mode is `--support-only` (`-SupportOnly` for the PowerShell launcher) and never touches them. A dry run reports every step with `Would ...` wording, creates nothing, and runs no `claude` command:
 
 ```bash
 python3 install/install.py --full --dry-run
@@ -94,9 +94,9 @@ python3 install/install.py --full --dry-run
 
 ### Download separately
 
-The installer copies the playbook's files and downloads nothing else. Get these yourself:
+The repository bundles none of these:
 
-- **Companion plugins**: Intuitive Software Design, Impeccable, Taste, and Humanizer. They are part of the full setup, but this repository does not include them. Install each one from its official source, then update them whenever you install or update the playbook, so you always run their latest versions rather than a pinned one. [INSTALL.md](INSTALL.md#companion-plugins) has the install and update commands.
+- **Companion plugins**: Intuitive Software Design, Impeccable, Taste, and Humanizer. They are part of the full setup, but each one downloads from its official source, never from this repository. A full install does that for you and moves each companion to its latest version on every run, so nothing is pinned. In support-only mode, with `--skip-companions`, or without the `claude` CLI on `PATH`, install and update them yourself with the commands in [INSTALL.md](INSTALL.md#companion-plugins).
 - **Python 3.9 or later** for the helper scripts some skills run. The installer itself needs Python 3.8 or later.
 - **Moto**, supplied by your project, when you use `aws-local-preflight`.
 - **A code-knowledge-graph tool such as GitNexus**, optionally, for `technical-debt-auditor`.
@@ -109,7 +109,25 @@ Copy this template into individual projects as a starting point:
 skills/reference-doc-routing/references/templates/repository-CLAUDE.md
 ```
 
-Save it as `CLAUDE.md` at the project root, then fill in the actual build commands, test commands, architecture rules, generated-file rules, and release expectations for that repository.
+Save it as `CLAUDE.md` at the project root. Keep the rules contributors could otherwise miss, such as a required release check, and link to build and test commands where the project already maintains them.
+
+### Set up your first guardrail
+
+After installing, open a project in Claude Code and give it one concrete mistake to prevent:
+
+```text
+Use the local-ci-preflight skill to prevent [specific recurring mistake] in this project.
+Use the project's existing code or checks where they can enforce the rule.
+If it needs a hook, prepare the project hook for my review, and after I approve it, verify it through Claude Code.
+```
+
+To try the workflow first, ask for the [Git staging pilot](skills/local-ci-preflight/references/project-hooks.md#git-staging-pilot) in a disposable repository. [First-run hook setup](INSTALL.md#first-run-hook-setup) covers review, workspace trust, and verification.
+
+### Prompting Claude Code
+
+Describe the change and what you'll look for when you try it, and choose an effort level for the depth of the investigation: a one-paragraph diagnosis can still require tracing a failure across several services. When independent questions would benefit from parallel work, tell Claude it may delegate them.
+
+> Make the filter panel match the attached mobile mockup. At 360 pixels wide, I should be able to apply two filters, reopen the panel, and see both selections.
 
 ---
 
@@ -156,7 +174,7 @@ The intent is not to make the agent slower for its own sake. The intent is to ma
 | Platform documentation | [`platform-documentation`](skills/platform-documentation/SKILL.md) | Discover behavior from the implementation, then write or correct documentation for its readers. |
 | Production readiness | [`production-pass-orchestrator`](skills/production-pass-orchestrator/SKILL.md), [`production-readiness-report`](skills/production-readiness-report/SKILL.md), and eleven specialist lanes | Evidence-backed assessments, scoped remediation, release gates, and client-facing reports across the complete production flow. |
 | Role definitions | `agents/` | Six Claude Code definitions — exploration, documentation, triage, implementation, review, and fan-out coordination — each usable as a perspective the root applies directly or as a bounded subagent assignment. |
-| Companion plugins | [`INSTALL.md`](INSTALL.md#companion-plugins), [`THIRD_PARTY.md`](THIRD_PARTY.md) | Intuitive Software Design, Impeccable, Taste, and Humanizer. Not bundled: download each one separately from its official Claude distribution — its project's Claude Code plugin marketplace or the Anthropic Directory — and keep it on its latest version. |
+| Companion plugins | [`INSTALL.md`](INSTALL.md#companion-plugins), [`THIRD_PARTY.md`](THIRD_PARTY.md) | Intuitive Software Design, Impeccable, Taste, and Humanizer. Not bundled: each one downloads separately from its official Claude distribution — its project's Claude Code plugin marketplace or the Anthropic Directory. A full install installs or updates each one to its latest version through `claude plugin`. |
 | Repository guidance | `CLAUDE.md` | Instructions for maintaining this public playbook repository. |
 
 The installer ships 28 skill packages. The eleven production specialist lanes are:
@@ -197,15 +215,15 @@ Support-only mode avoids duplicating the full instruction file and installs only
 
 Understand the whole affected flow — entry points, shared behavior, business rules, data changes, consumers, success and failure outcomes — and improve the existing implementation by default. A substantial replacement needs evidence of a significant benefit that justifies its implementation, migration, verification, and maintenance costs; another possible design, or an alpha label, is not that evidence. Unnecessary abstractions, speculative compatibility, and redundant tests are maintainability defects.
 
-Retain only end-to-end (E2E) behavioral tests: tests that drive a complete supported UI, API, or CLI flow through its real entry point. Every unit test the work creates is temporary, whatever its purpose:
+An assessment request calls for inspection and an answer. An implementation request lets the agent choose the method, reuse prior decisions, and verify the result. When a required approval or a material product decision is missing, it holds only the affected action and continues the independent work.
 
-1. Carry its still-required assertions, meaningful failures, and boundary cases into passing E2E coverage. A mocked component check or a happy path alone is not enough.
-2. Remove the created unit tests and the support code only they used before calling the work complete.
-3. If replacement coverage or cleanup is unfinished, report it as unfinished. Do not declare completion.
+Start with zero new permanent tests. Use the existing checks, and keep end-to-end (E2E) coverage through supported UI, API, or CLI flows as the default. For each proposed case, identify the requirement and a credible wrong result the other checks would accept. A repository can expressly allow a lasting focused test for a specified rule that is impractical to exercise adequately through a supported entry point; an agent cannot grant itself that exception. Remove task-created diagnostic tests once passing coverage carries their required assertions.
 
-Use the smallest meaningful checks, and reuse existing E2E coverage and still-valid results. Build, lint, type checking, static validation, required repository gates, supported contracts, and data-preservation safeguards still apply in full. Existing non-E2E suites migrate only within authorized scope, after their replacement coverage passes; nothing is bulk-deleted.
+When a check fails, verify the expected behavior against the contract and try the failing case. Fix a demonstrated product defect. If a new optional harness makes an invalid assumption, correct or discard it and verify the intended requirement, giving a setup failure one evidence-based correction before leaving that approach. Build, lint, type checking, static validation, required repository gates, user tests, supported contracts, and data-preservation safeguards still apply in full, and working production code is not changed to satisfy a mock.
 
-Runtime environments are recovered before they are replaced. Reuse the established containers, browsers, and virtualized environments; recover them in dependency order with at most two recovery cycles unless a project runbook sets another finite limit; start browser tests with one worker when safe capacity is unverified or heavy jobs already overlap; and tear down only what the task itself started.
+Runtime environments are recovered before they are replaced. Reuse the established containers, browsers, and virtualized environments; recover them in dependency order with at most two recovery cycles unless a project runbook sets another finite limit; start browser tests with one worker when safe capacity is unverified or heavy jobs already overlap; prefer tools that leave your active application in focus; and tear down only what the task itself started. The shared [runtime-resources reference](skills/reference-doc-routing/references/runtime-resources.md) holds the detail.
+
+The global instructions stay short: authority, expected behavior, and verification first, with each procedure and Claude Code mechanic in the skill that owns it.
 
 Agent-facing instructions are written with STE-inspired clarity: one main instruction per sentence, explicit actors and conditions, and consistent terms, keeping exact identifiers and every consequential qualifier. This is an authoring approach, not a claim of ASD-STE100 compliance, and it imposes no restricted dictionary or sentence-length limit on technical content.
 
@@ -258,7 +276,7 @@ When a helper is worth dispatching, its model is chosen for the work being assig
 | Difficult debugging, coupled changes, substantial review, conflicting evidence | `opus` at `medium`, with a sharper, narrower assignment |
 | The hardest architecture questions and complex cross-system reasoning | The root session, on the model the user selected. Not delegated |
 
-Each definition's `model` is the default for its typical work; the model passed on the `Agent` call selects the actual route, so an Opus role handed only extraction can run on `haiku`, and judgment work never runs on Haiku. `medium` is Anthropic's documented default for Opus 5.5, and Anthropic reports it matches or exceeds Opus 5 at `high` there. `high`, `xhigh`, and `max` on a helper are deliberately not routes — they remove the per-turn thinking ceiling and consume usage quickly on work the root verifies anyway — and neither are `sonnet`, `fable`, or fast mode. The user picks the root session's model, effort, and speed, and nothing in a task changes them; only the root reassigns a helper's route, and a helper never changes its own. These are approved policy choices, not a measured ranking, and they change only by an explicit maintainer decision.
+Each definition's `model` is the default for its typical work; the model passed on the `Agent` call selects the actual route, so an Opus role handed only extraction can run on `haiku`, and judgment work never runs on Haiku by default. `medium` is Anthropic's documented default for Opus 5.5, and Anthropic reports it matches or exceeds Opus 5 at `high` there. `high`, `xhigh`, and `max` on a helper are deliberately not default routes — they remove the per-turn thinking ceiling and consume usage quickly on work the root verifies anyway — and neither are `sonnet`, `fable`, or fast mode. A user or authorized maintainer can select a specific model for one task within host, organization, and spending limits; the root passes it on that call, and effort still comes from the definition. The user picks the root session's model, effort, and speed, and nothing in a task changes them; only the root reassigns a helper's route, and a helper never changes its own. The defaults are policy choices, not a measured ranking, and they change only by an explicit maintainer decision.
 
 How Claude Code resolves a subagent's model (v2.1.251 and later), strongest first:
 
@@ -557,6 +575,8 @@ Adapt the bundled [local validation contract](skills/local-ci-preflight/assets/L
 
 Local success does not replace remote acceptance. Neither skill grants authority to push, open a pull request, deploy, call AWS or other cloud services, start shared services, dispatch remote CI, or spend.
 
+When a tool mistake keeps recurring, `local-ci-preflight` also owns [project hooks](skills/local-ci-preflight/references/project-hooks.md): prefer a code change or project check that enforces the rule, and when the tool action itself has to be intercepted, add the narrowest Claude Code `PreToolUse` hook and verify both the rejected and the allowed cases through Claude Code. A copied script, a listed hook, and a verified hook are different states.
+
 ---
 
 ## Reference Docs Without Context Soup
@@ -578,6 +598,7 @@ See:
 ```text
 skills/reference-doc-routing/SKILL.md
 skills/reference-doc-routing/references/reference-doc-routing.md
+skills/reference-doc-routing/references/runtime-resources.md
 skills/reference-doc-routing/references/README.md
 ```
 
@@ -644,9 +665,14 @@ skills/reference-doc-routing/references/README.md
     │   └── SKILL.md
     ├── local-ci-preflight/
     │   ├── SKILL.md
-    │   └── assets/
-    │       ├── LOCAL_VALIDATION.template.md
-    │       └── claude-md-local-validation.md
+    │   ├── assets/
+    │   │   ├── LOCAL_VALIDATION.template.md
+    │   │   ├── claude-md-local-validation.md
+    │   │   └── git-staging/
+    │   │       ├── block-unscoped-git-add.py
+    │   │       └── settings.json
+    │   └── references/
+    │       └── project-hooks.md
     ├── multi-role-repo-review/
     │   └── SKILL.md
     ├── multi-session-coordination/
@@ -702,6 +728,7 @@ skills/reference-doc-routing/references/README.md
     │       ├── README.md
     │       ├── engineering-design.md
     │       ├── reference-doc-routing.md
+    │       ├── runtime-resources.md
     │       └── templates/
     │           ├── api-contracts.md
     │           ├── architecture.md
@@ -813,7 +840,8 @@ The root session still decides the design, accepts or rejects the recommendation
 
 ```text
 1. Ask your coding agent to install this repository URL.
-2. Let the installer configure global instructions, skill packages, and subagents.
+2. Let the installer configure global instructions, skill packages, and subagents,
+   and install or update the companion plugins.
 3. Add repository-specific CLAUDE.md guidance to each project.
 4. Let the root session frame the task, understand the whole affected flow, select
    the skills that apply, and do the work directly by default, consulting a role's

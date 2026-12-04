@@ -84,7 +84,7 @@ validation_required:
   - "targeted E2E tests"
   - "typecheck"
   - "combined-flow E2E tests"
-  - "every created unit test is temporary; all removed after replacement E2E coverage passes"
+  - "justify each new case against the combined coverage, verify any explicit focused-test exception, and remove temporary diagnostic tests after required coverage passes"
 
 notes: >-
   Include only coordination-relevant assumptions, risks, or handoff details.

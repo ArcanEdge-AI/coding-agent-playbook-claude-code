@@ -74,7 +74,7 @@ Resolve the task mode first: assessment-only work reports findings without sourc
    - insecure defaults
    - webhook validation gaps
 6. Document required secret rotation.
-7. When security remediation or test changes are authorized, add or update E2E tests through the real authentication, authorization, and API entry points; any unit test created along the way is temporary; once passing E2E coverage carries its still-required assertions, remove it and the support code only it used (see the `production-testing-qa` skill). Assessment-only work reports coverage gaps.
+7. When security remediation or test changes are authorized, check the existing coverage first, and add or update an E2E test through the real authentication, authorization, and API entry points only for a credible wrong result the existing checks would accept; remove task-created diagnostic tests and the support code only they used once passing coverage carries their required assertions (see the `production-testing-qa` skill). Assessment-only work reports coverage gaps.
 8. Record risks in the requested deliverable; update project readiness/risk files only when those artifacts are in scope.
 
 ## Severity guidance
