@@ -1,4 +1,4 @@
-<!-- Project CLAUDE.md snippet. A Claude Code home that carries the playbook's global instructions already routes local validation this way; merge this snippet only into a project whose agents do not get that route. -->
+<!-- Project CLAUDE.md snippet. The playbook's global instructions apply local-ci-preflight for CI work and before a push, pull request, or CI dispatch, and run the existing checks directly for ordinary local edits. Merge this snippet into a project that should run the full preflight for every meaningful change, or whose agents lack those instructions. -->
 
 ## Local validation before remote CI
 

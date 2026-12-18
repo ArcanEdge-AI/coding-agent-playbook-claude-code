@@ -1,6 +1,6 @@
 ---
 name: multi-session-coordination
-description: Use when several independent Claude Code sessions are working on related areas of the same project and someone has to hold the whole picture — discovering what is in flight, detecting incompatibilities beyond merge conflicts, assigning ownership of shared contracts, sequencing the work, and planning integration. Not for ordinary subagent delegation within one session.
+description: Use when multiple independent Claude Code sessions are working on related areas of the same project and need conflict detection, ownership, sequencing, and integration guidance.
 ---
 
 # Multi-Session Coordination
@@ -143,6 +143,6 @@ Reconcile every task-created auxiliary worktree before the final response — re
 
 ## Stop conditions
 
-Stop and report the limitation when the project directory or repository cannot be identified safely, relevant sessions are inaccessible and repository evidence cannot compensate, a destructive, production-affecting, or sensitive action still lacks applicable authorization or a separately required sign-off, or primary evidence and prior decisions leave materially different user outcomes that need the user's choice.
+Pause the affected action and report the limitation when the project directory or repository cannot be identified safely, relevant sessions are inaccessible and repository evidence cannot compensate, a destructive, production-affecting, or sensitive action still lacks applicable authorization or a separately required sign-off, or primary evidence and prior decisions leave materially different user outcomes that need the user's choice. Continue independent work where the project and scope are clear.
 
 **Do not implement code unless the user explicitly asks.** This skill's default role is coordination, conflict detection, sequencing, and integration planning.

@@ -1,6 +1,6 @@
 ---
 name: task-graph-orchestration
-description: Use when handoffs, conflicting writes, layered consolidation, or separate verification and approval gates affect what can proceed or what a failure invalidates — whether the root session executes every node itself or hands bounded nodes to helpers. Makes the work topology explicit in Markdown, runs only the parts whose inputs are ready, preserves completeness through consolidation, and reruns only what a failure actually invalidated. Skip it for small or genuinely linear work, including a mechanical change across many files.
+description: Plan work whose handoffs, conflicting writes, approval gates, or verification dependencies affect what can proceed or must be rechecked. Keep linear work lightweight, including mechanical changes across many files.
 ---
 
 # Task Graph Orchestration
@@ -30,7 +30,7 @@ Skip it when the work is small, genuinely linear, dominated by one coherent desi
 
 1. Read the request, the repository state, the applicable `CLAUDE.md`, the validation surfaces, and who already owns what.
 2. **Run `multi-session-coordination` first** if other sessions, branches, worktrees, pull requests, or active-work records might touch this. Treat their work as external constraints; your graph does not control it.
-3. State the goal and the observable success criteria.
+3. State the goal and the observable success criteria. Distinguish the requested result from any method the request suggests, and note which parts can still proceed if a dependency fails.
 4. Select the skills whose triggers apply to this work, read each entrypoint before the work it covers, and note which nodes each skill governs.
 5. Set the helper launch and retry allowance before any node is assigned to a helper. Zero is a valid allowance; most graphs the root executes itself need none.
 6. Note the main session's model for provenance only, where you can observe it. It does not set a helper's route — a helper's model is chosen for its work on a default route, or is the user's selection for that assignment, and its effort comes from its definition.
@@ -83,6 +83,8 @@ Add explicit consolidation nodes where several outputs must combine. Add indepen
 
 A node is ready when every declared dependency has an **accepted** output and every hidden constraint is satisfied.
 
+When a node is blocked, record the obstacle, each recovery attempt and its result, the condition for resuming, and the first action on resumption, and keep executing the other ready nodes. When conditions change, recheck the node's inputs, ownership, and approvals before you return it to `Ready` and resume it.
+
 - Execute ready nodes yourself, in an order that respects the edges. A node is not a reason to launch a helper.
 - Hand a ready node to a helper only when the executor decision above holds, the allowance has room, and there is runtime, safety, permission, and ownership capacity. Concurrent-subagent limits are backpressure, not a reason to queue speculative work.
 - If parallelism is unavailable, run ready nodes sequentially while preserving dependencies.
@@ -126,10 +128,14 @@ Use an independent `senior-reviewer` or `test-triager` node when risk, blast rad
 When a gate fails:
 
 - Keep accepted outputs from unrelated nodes.
-- Rerun the failed node after stating the failure evidence and what will change. If a helper ran it, the retry stays on the same route — the default for the work, or the user's selection for that assignment — and consumes the allowance; a different model is not a substitute for a sharper assignment, and effort is never raised to make it pass.
+- Keep independent work moving. When the chosen method caused the failure, try a different authorized method instead of repeating it.
+- Preserve the agreed outcome and acceptance criteria. Get the user's approval before substituting a different result.
+- Rerun or rework the failed node after stating the failure evidence and what will change. If a helper ran it, the retry stays on the same route — the default for the work, or the user's selection for that assignment — and consumes the allowance; a different model is not a substitute for a sharper assignment, and effort is never raised to make it pass.
 - Rerun downstream nodes **only** where the input they consumed actually became invalid.
 - Update the affected portion of the graph when the failure reveals a missing dependency or a wrong decomposition.
 - Stop retrying when the same failure repeats, and report the blocker.
+
+Use the graph to inform progress updates. Tell the user about changes to the expected result, dependencies, timing, or decisions they can still influence, and keep routine node transitions in the task record.
 
 Before completion: verify combined behavior and the final diff, confirm the completeness counts, and confirm no required node or approval gate is still open. Reconcile every task-created auxiliary worktree.
 

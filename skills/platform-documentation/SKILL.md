@@ -1,6 +1,6 @@
 ---
 name: platform-documentation
-description: "Use when asked to map a platform from its current implementation, to generate, correct, or refresh documentation and SOPs for users, admins, operators, or developers, or to capture work and decisions from primary records. Discovers behavior from code first; existing docs are comparison targets, never evidence for platform findings."
+description: "Map platforms from current implementation and generate, correct, or refresh documentation and SOPs for users, admins, operators, and developers. Capture work and decisions from primary records. Existing docs are comparison targets, never evidence for platform findings."
 ---
 
 # Platform Documentation

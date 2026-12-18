@@ -1,6 +1,6 @@
 ---
 name: senior-code-review
-description: Use before finalizing a meaningful code change. Reviews the final diff for correctness bugs, regressions, scope creep, missing tests, safety, performance, accessibility, and maintainability risk — and for subagent claims that were never independently verified.
+description: Use before finalizing a meaningful code change. Reviews the final diff for correctness, scope control, maintainability, validation gaps, safety risk, performance risk, accessibility risk, and subagent claims that still need verification.
 ---
 
 # Senior Code Review
@@ -8,6 +8,8 @@ description: Use before finalizing a meaningful code change. Reviews the final d
 Run this before you tell the user the work is done. You are looking for the thing you would be embarrassed to have shipped.
 
 Review the diff you are about to hand over, not the diff you intended to write. Read it with `git diff` and go through it as a reviewer who did not write it.
+
+When a finding is disputed, check it against the requirement, and reproduce it when that is feasible. Retain, revise, or withdraw each disputed finding on the evidence, and state any uncertainty that remains.
 
 ## What to look for
 
@@ -17,7 +19,7 @@ Review the diff you are about to hand over, not the diff you intended to write. 
 
 **Contracts** — public API shape, serialized formats, persisted schemas, migrations, event payloads, config keys. Breakage here is expensive and often silent.
 
-**Test gaps and test excess** — the specific E2E case that would have caught the bug, not "add more tests"; and on the other side, redundant tests, fixtures, or mocks, tests that pin implementation details, and tests that only preserve an abandoned partial fix instead of the intended final behavior. For each added case, ask which specific wrong outcome could pass if it were removed; a sufficient existing check can justify zero new tests. A finding is any of these: a new case with no credible wrong result the remaining checks would miss; a lasting focused test outside an explicit repository exception for a named rule that is impractical to cover at a supported entry point; an optional harness retried after one evidence-based setup correction already failed; a production change made solely to satisfy a mock; a task-created diagnostic test, or the support code only it used, left behind, or removed before passing coverage carries its required assertions. Prefer an existing E2E flow, investigate a failure against the supported contract, and preserve user-owned tests. Build, lint, type checking, and static validation remain valid evidence for what they check. Consolidation keeps every still-required assertion and repository gate, and deleting a failing test never resolves its failure.
+**Test gaps and test excess** — the specific E2E case that would have caught the bug, not "add more tests"; and on the other side, redundant tests, fixtures, or mocks, tests that pin implementation details, and tests that only preserve an abandoned partial fix instead of the intended final behavior. Before recommending any test code, including a temporary harness, ask which specific wrong outcome the existing checks and direct observation would miss, and weigh the effort to write, debug, and maintain the check. Flag redundant work and consequential gaps as separate findings. A sufficient existing check can justify zero new tests. A finding is any of these: a new case with no credible wrong result the remaining checks would miss; a lasting focused test outside an explicit repository exception for a named rule that is impractical to cover at a supported entry point; an optional harness retried after one evidence-based setup correction already failed; a production change made solely to satisfy a mock; a task-created diagnostic test, or the support code only it used, left behind, or removed before passing coverage carries its required assertions. Prefer an existing E2E flow, investigate a failure against the supported contract, and preserve user-owned tests. Build, lint, type checking, and static validation remain valid evidence for what they check. Consolidation keeps every still-required assertion and repository gate, and deleting a failing test never resolves its failure.
 
 **Code comments** — classify each comment the diff adds, removes, or affects by its purpose:
 
@@ -61,7 +63,7 @@ When a comment's purpose is unclear, check the surrounding code, tests, or histo
 Would I approve this in review, from someone else?
 ```
 
-If not, fix it or state the remaining risk plainly. Do not hand over a change whose problems you can already name.
+If not, keep the assessment itself read-only: report each risk with its proposed fix. When you are authorized to change the work, correct the in-scope issues and rerun the affected checks. Mark a finding fixed only with verification evidence, and explain each deferred or blocked item and the residual risk. Do not hand over a change whose problems you can already name.
 
 ## Validation honesty
 
@@ -75,6 +77,10 @@ State exactly what you ran and what happened.
 A reported failure is a good outcome. A claimed pass that nobody observed is the worst thing this skill exists to prevent.
 
 ## Report
+
+Follow the requested review format and any fields the project requires. Lead with actionable findings in severity order, each with its location, consequence, evidence, and recommended correction. If there are none, say so and name any material gaps. For a self-review, fold the result into your task response rather than a separate report.
+
+Use this template when it helps summarize implementation work, and omit unused sections:
 
 ```text
 Summary:

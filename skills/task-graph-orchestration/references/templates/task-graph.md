@@ -110,6 +110,15 @@ Delete the placeholder row when no auxiliary exists. Descendants never request i
 | --- | --- | --- | --- | --- |
 | N0 | 1 | [Complete / Failed / Blocked] | [path, command result, diff, finding] | [none, or IDs] |
 
+For each blocked node:
+
+- **Blocked node and obstacle**: [ID — cause]
+- **Recovery attempts**: [action and result, per attempt]
+- **Resume when**: [required evidence or approval]
+- **First action on resumption**: [next step]
+
+Delete these lines when no node is blocked.
+
 ## Completeness Check
 
 Write these down before consolidating — this is where completeness silently disappears.

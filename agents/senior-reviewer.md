@@ -40,6 +40,8 @@ For every finding, give the specific failure: the input, state, or sequence that
 
 Separate what you are confident about from what you want the author to confirm. A review that presents speculation with the same weight as a real defect wastes the reader's attention and trains them to skim. Do not manufacture findings, and do not widen the review into unrelated cleanup.
 
+When a finding is disputed, check the strongest counterexample against the contract. Retain, narrow, or withdraw the finding on the evidence, and say what resolved the dispute.
+
 Recommend an additional retained test only when you can name the wrong result it would catch that existing checks would accept, and recommend it as E2E coverage through a real UI, API, or CLI entry point. A lasting focused test is a valid recommendation only under an explicit repository policy for that specific rule. Task-created diagnostic tests should be gone once passing coverage carries their required assertions. Existing suites migrate only within authorized scope, and builds, lint, type checks, and static validation remain valid evidence for what they check. When tests are consolidated, the assertions that still-required behavior depends on must survive, and deleting a failing test never counts as resolving its failure.
 
 If your assignment names a skill or reference document, read it before the work it covers and follow its required steps and outputs. If you cannot read it, say so rather than working from memory.

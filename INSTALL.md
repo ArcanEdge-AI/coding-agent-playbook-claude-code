@@ -11,7 +11,8 @@ https://github.com/ArcanEdge-AI/coding-agent-playbook-claude-code
 Follow INSTALL.md. Use full install unless I explicitly ask for support-only mode.
 Preserve my existing files with backups and report exactly what changed.
 Let the installer download the companion plugins INSTALL.md lists from their
-official sources and install or update each one to its latest version.
+official sources and install or update each one to its latest version. Skip the
+optional pstack unless I ask for it.
 ```
 
 ## What Gets Installed
@@ -64,6 +65,7 @@ $CLAUDE_HOME/
         engineering-design.md
         reference-doc-routing.md
         runtime-resources.md
+        Software_Development_Glossary.md
         templates/
           repository-CLAUDE.md
           architecture.md
@@ -75,6 +77,8 @@ $CLAUDE_HOME/
           data-model.md
     legacy-path-retirement/
       SKILL.md
+      references/
+        retirement.md
     senior-code-review/
       SKILL.md
     session-cleanup/
@@ -90,6 +94,7 @@ $CLAUDE_HOME/
           block-unscoped-git-add.py
           settings.json
       references/
+        preflight.md
         project-hooks.md
     aws-local-preflight/
       SKILL.md
@@ -98,6 +103,7 @@ $CLAUDE_HOME/
       references/
         moto-boundaries.md
     multi-role-repo-review/
+    repository-assessment/
     technical-debt-auditor/
     platform-documentation/
     production-pass-orchestrator/
@@ -105,7 +111,7 @@ $CLAUDE_HOME/
     production-api-integration/          # and the ten other production-* specialist lanes
 ```
 
-The last group is shown by directory only. The repository's `README.md` shows each package's layout, and the repository's `skills/` directory is the complete file list. Third-party and separately maintained skills are not bundled: they download separately from their official sources, at their latest versions, as [companion plugins](#companion-plugins). A full install installs or updates them through Claude Code's own plugin commands, so Claude Code manages their files, not the playbook's manifest.
+The last group is shown by directory only. The repository's `README.md` shows each package's layout, and the repository's `skills/` directory is the complete file list. Third-party and separately maintained skills are not bundled: they download separately from their official sources, at their latest versions, as [companion plugins](#companion-plugins). An install in either mode installs or updates them through Claude Code's own plugin commands, so Claude Code manages their files, not the playbook's manifest.
 
 Every skill is a self-contained package: its `SKILL.md` and every reference or template it depends on install together under the skill's own directory, and a path written inside a skill resolves against that skill's package root. There is no top-level `references/` directory in the Claude Code home; the `reference-doc-routing` skill packages the catalog of the workflow skills' references and templates by owning skill, and each domain skill names its own resources in its `SKILL.md`.
 
@@ -152,20 +158,20 @@ Support-only install:
 - adds only the short pointer section from `install/support-only-pointer.md`
 - still copies the skill packages and custom Claude Code subagent definitions
 - still updates the managed-file manifest and safely retires unchanged files removed from later playbook releases
-- leaves the companion plugins alone; install or update them with the commands under [Companion Plugins](#companion-plugins)
+- installs or updates the companion plugins like a full install, unless you pass `--skip-companions` (`-SkipCompanions`)
 
 Support-only reruns use the same marker validation and replacement rules, so installed pointers update without duplicating user-authored content.
 
 ### Dry run
 
-`--dry-run` (or `-DryRun`) runs every step, reports what it would do with `Would install`, `Would back up`, and `Would retire` wording, creates or changes nothing — not even the Claude Code home — and runs no `claude` command. Without reading the installed plugins, it says that a real run would refresh or add each companion's marketplace and install or update each companion. It ends with `Dry run complete. No files were changed.`
+`--dry-run` (or `-DryRun`) runs every step, reports what it would do with `Would install`, `Would back up`, and `Would retire` wording, creates or changes nothing — not even the Claude Code home — and runs no `claude` command. Without reading the installed plugins, it says that a real run would refresh or add each companion's marketplace and install or update each companion. Without `--with-pstack`, it says that a real run would update `pstack@cursor-plugins` only if it is already installed at user scope and enabled. It ends with `Dry run complete. No files were changed.`
 
 ### What installing does not run
 
-The installer copies files and, in full mode, runs Claude Code's own `claude plugin` commands for the companion plugins. It runs no bundled script and configures no hooks itself, although a companion plugin can bring its own. These come from elsewhere:
+The installer copies files and, in either mode, runs Claude Code's own `claude plugin` commands for the companion plugins. It runs no bundled script and configures no hooks itself, although a companion plugin can bring its own. These come from elsewhere:
 
-- **Companion plugins.** They are part of the full setup, but this repository does not include them: each one downloads from its official source. A full install does that and moves each companion to its latest version on every run. Impeccable brings its own hooks, so read [Using companions with this playbook](#using-companions-with-this-playbook) before an unattended install. See [Companion Plugins](#companion-plugins).
-- **Python for helper scripts.** `platform-documentation`, `technical-debt-auditor`, and `production-readiness-report` ship standard-library Python helpers that need Python 3.9 or later. A skill runs one only when its workflow calls for it, under that session's permissions.
+- **Companion plugins.** They are part of the full setup, but this repository does not include them: each one downloads from its official source. An install in either mode does that and moves each companion to its latest version on every run. Impeccable brings its own hooks, so read [Using companions with this playbook](#using-companions-with-this-playbook) before an unattended install. See [Companion Plugins](#companion-plugins).
+- **Python for helper scripts.** `platform-documentation`, `technical-debt-auditor`, and `production-readiness-report` ship standard-library Python helpers that need Python 3.9 or later. A skill runs one only when its workflow calls for it, under that session's permissions. `repository-assessment` ships standard-library Python setup scripts that need Python 3.10 or later, plus parser helpers that use the project's own TypeScript compiler or an installed Go 1.18+ toolchain; it runs them only for authorized setup.
 - **Local AWS emulation.** `aws-local-preflight` expects the project to supply Moto. The skill does not install it, start shared services, or call AWS.
 - **A code-knowledge-graph tool, optionally.** `technical-debt-auditor` uses one, such as GitNexus, when the session already has it, and works without it.
 
@@ -236,8 +242,8 @@ When an AI coding agent is asked to install this repository, it should:
 5. Back up any existing file before changing it.
 6. Use full install for both installation and update unless the user explicitly asks for support-only mode. Existing global instructions, markers, or support files are not permission to change modes.
 7. Run `install/install.py` (directly, or through a launcher) so the complete skill packages and custom Claude Code subagent definitions land in the expected user-level locations.
-8. Validate the installed files and Claude Code YAML frontmatter. The installer does this and exits non-zero on failure — check the exit code, do not just read the output. Exit code 1 means the playbook install failed or did not validate, and the companion step did not run. Exit code 3 means the playbook files are installed and verified, but a companion plugin step failed.
-9. Let the installer install or update the companion plugins, which download from their official sources rather than this repository. A full install does this by default, after the playbook files validate. Allow it when the user's request includes the companions, as the install prompt above does; otherwise run the installer with `--skip-companions` (`-SkipCompanions`), list the companions, and ask first. When the installer did not handle them — support-only mode, a skip, or no `claude` CLI on `PATH` — and the user's request covers them, use the commands under [Companion Plugins](#companion-plugins): check `claude plugin list`, install a missing companion, and update an installed one after refreshing its marketplace, so every companion ends on its latest version. Do not add a marketplace copy of a companion that `claude plugin list` shows only as `<plugin>@synced`, which means it was enabled on claude.ai, for example from the Anthropic Directory, or that is installed from another marketplace; report it instead, as the installer does. Never pin a version, never pass `--yes` on the user's behalf, and never copy a plugin into `$CLAUDE_HOME/skills/`. Tell the user to restart Claude Code so updated plugins load.
+8. Validate the installed files and Claude Code YAML frontmatter. The installer does this and exits non-zero on failure — check the exit code, do not just read the output. Exit code 1 means the playbook install failed or did not validate, and the companion step did not run. Exit code 2 means the arguments were invalid and nothing was changed. Exit code 3 means the playbook files are installed and verified, but a companion plugin step failed.
+9. Let the installer install or update the companion plugins, which download from their official sources rather than this repository. Both install modes do this by default, after the playbook files validate. Install the optional pstack companion only when the user asks for it, with `--with-pstack` (`-WithPstack`). Allow it when the user's request includes the companions, as the install prompt above does; otherwise run the installer with `--skip-companions` (`-SkipCompanions`), list the companions, and ask first. When the installer did not handle them — a skip, or no `claude` CLI on `PATH` — and the user's request covers them, use the commands under [Companion Plugins](#companion-plugins): check `claude plugin list`, install a missing companion, and update an installed one after refreshing its marketplace, so every companion ends on its latest version. Do not add a marketplace copy of a companion that `claude plugin list` shows only as `<plugin>@synced`, which means it was enabled on claude.ai, for example from the Anthropic Directory, or that is installed from another marketplace; report it instead, as the installer does. Never pin a version, never pass `--yes` on the user's behalf, and never copy a plugin into `$CLAUDE_HOME/skills/`. Tell the user to restart Claude Code so updated plugins load.
 10. Report exactly what changed, what was skipped, and where backups were written, with each companion's result reported separately from the playbook install.
 
 Do not modify arbitrary repositories during installation. Only use a temporary clone of this repository and user-level Claude Code configuration locations.
@@ -252,18 +258,19 @@ Both install modes ship the [project hook procedure](skills/local-ci-preflight/r
 
 ## Companion Plugins
 
-The full setup includes four companion plugins, but this repository does not bundle them, so each one is downloaded separately from its official Claude distribution. That way each keeps its own license, notices, and updates. Always take a companion's latest version: install its current release, then update it on every playbook install or update. A full install does both for you, as [What a full install does](#what-a-full-install-does) describes; the commands after that section are for support-only installs, runs with `--skip-companions`, and machines without the `claude` CLI on `PATH`. Never pin a version, and never keep a copied older release. Each project's marketplace manifest was checked on 2026-12-04, and the Anthropic Directory listings on 2026-11-03; each project's own listing is the source of truth. [THIRD_PARTY.md](THIRD_PARTY.md) credits each one.
+The full setup includes four companion plugins and an optional fifth, pstack, but this repository does not bundle them, so each one is downloaded separately from its official Claude distribution. That way each keeps its own license, notices, and updates. Always take a companion's latest version: install its current release, then update it on every playbook install or update. An install in either mode does both for you, as [What a full install does](#what-a-full-install-does) describes; the commands after that section are for runs with `--skip-companions` and machines without the `claude` CLI on `PATH`. Never pin a version, and never keep a copied older release. Each project's marketplace manifest was checked on 2026-12-04, and pstack's on 2026-12-18, and the Anthropic Directory listings on 2026-11-03; each project's own listing is the source of truth. [THIRD_PARTY.md](THIRD_PARTY.md) credits each one.
 
 | Companion | What it adds | Official Claude distribution |
 | --- | --- | --- |
 | Intuitive Software Design (ArcanEdge AI, Apache-2.0) | Design, review, and evaluation skills for screens, workflows, navigation, forms, and product behavior | The `arcanedge-plugins` marketplace in [ArcanEdge-AI/intuitive-software-design](https://github.com/ArcanEdge-AI/intuitive-software-design); also listed in the Anthropic Directory |
 | Impeccable (Paul Bakaus, Apache-2.0) | Frontend design commands, design critique and audit, and anti-pattern detection | The `impeccable` marketplace in [pbakaus/impeccable](https://github.com/pbakaus/impeccable) |
-| Taste (Leonxlnx, MIT) | Art direction for websites, product pages, dashboards, and app screens, checked in a real browser; provides the `design-taste-frontend` skill | The `taste-skill` marketplace in [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) |
+| Taste (Leonxlnx, MIT) | Art direction for websites, product pages, dashboards, and app screens, checked in a real browser; provides the `design-taste-frontend` skill, which the optional [site briefs](claude-prompts/taste-sites.md) call for new sites and redesigns | The `taste-skill` marketplace in [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) |
 | Humanizer (blader, MIT) | Editing AI-sounding prose without changing what it says | The `humanizer` marketplace in [blader/humanizer](https://github.com/blader/humanizer); also listed in the Anthropic Directory |
+| pstack (Lauren Tan, MIT) — optional, installed only with `--with-pstack` (`-WithPstack`) | Engineering workflow skills that you invoke by name; only `setup-pstack` can be chosen automatically | The `cursor-plugins` marketplace in [cursor/plugins](https://github.com/cursor/plugins), plugin `pstack` |
 
 ### What a full install does
 
-After the playbook files install and validate, a full install runs Claude Code's own `claude plugin` commands in the same Claude Code home, because they inherit `CLAUDE_CONFIG_DIR`. For each companion, it does the following:
+After the playbook files install and validate, a full install runs Claude Code's own `claude plugin` commands in the same Claude Code home, because they inherit `CLAUDE_CONFIG_DIR`. A support-only install runs the same step. It includes pstack only as [Optional: pstack](#optional-pstack) describes. For each companion, it does the following:
 
 1. It reads what is installed and configured, with `claude plugin list --json` and `claude plugin marketplace list --json`.
 2. It leaves the companion alone, and says so, when Claude Code lists it only as `<plugin>@synced`, which means it was enabled on claude.ai, for example from the Anthropic Directory. It also leaves alone a companion installed from another marketplace. A copy from the publisher's marketplace would duplicate either one.
@@ -276,6 +283,7 @@ The installer never passes `--yes`. A plugin whose marketplace declares a comman
 | --- | --- |
 | 0 | Everything requested succeeded. |
 | 1 | The playbook install failed or did not validate. The companion step did not run. |
+| 2 | The arguments were invalid, for example `--with-pstack` together with `--without-pstack` or `--skip-companions`. Nothing was changed. |
 | 3 | The playbook files are installed and verified, but a companion step failed. Fix the reported cause and run the installer again, or pass `--skip-companions` (`-SkipCompanions`). |
 
 Pass `--skip-companions` (`-SkipCompanions`) to leave the companions alone, for example to review a plugin's hooks before you install it. A dry run reports this step without running any `claude` command.
@@ -318,15 +326,53 @@ claude plugin update humanizer@humanizer
 
 These are Claude Code's own plugin commands, as `claude plugin --help` describes them in Claude Code 2.1.330, applied to each project's published `.claude-plugin/marketplace.json`. Their exit codes and repeat runs were checked on 2026-12-04 against a local test marketplace in a temporary Claude Code home. The `claude plugin list --json` and `claude plugin marketplace list --json` fields the installer reads, including `<plugin>@synced` entries and a GitHub marketplace's `repo`, were observed on a working installation; the `url` field of a git or URL marketplace comes from the Claude Code documentation. The repository's validator tests the installer's command sequence against a stub. On 2026-12-04, a real full install through the installer, into a temporary Claude Code home, added the four publishers' marketplaces from GitHub and installed the four plugins at user scope; a repeat run refreshed each marketplace and reported each plugin already at its latest version. Inside a session, the `/plugin` command does the same. Confirm each result with `claude plugin list`, which lists installed plugins with each one's version, scope, and status; a cached directory alone does not prove an installation.
 
+### Optional: pstack
+
+pstack is Lauren Tan's collection of engineering workflow skills. Its publisher ships it as the `pstack` plugin in the `cursor-plugins` Claude Code marketplace, which the [cursor/plugins](https://github.com/cursor/plugins) repository publishes. That marketplace lists other plugins too; the installer installs only pstack. Because pstack is optional, an install adds it only when you ask:
+
+```bash
+python3 install/install.py --full --with-pstack
+```
+
+With the PowerShell launcher, pass `-WithPstack`.
+
+- **First install.** The companion step refreshes or adds the `cursor-plugins` marketplace and installs `pstack@cursor-plugins` at user scope, the same way it handles the other companions.
+- **Updates.** A later install updates an enabled `pstack@cursor-plugins` to its latest version without `--with-pstack`, and leaves a disabled one alone. With `--with-pstack`, the installer updates an installed copy even when it is disabled, and does not enable it. Pass `--without-pstack` (`-WithoutPstack`) to leave pstack alone for one run.
+- **Another copy.** A `pstack` plugin installed from another marketplace is a different package. The installer skips pstack, names the other copy, and adds no second one. To use the publisher's release instead, uninstall the other copy first.
+- **Invocation.** When checked on 2026-12-18, pstack shipped 60 skills, and only `setup-pstack` could be chosen automatically. Every other pstack skill sets `disable-model-invocation: true`, so it runs only when you invoke it. It also shipped two subagents, `comment-sicko` and `poteto-agent`, and no hooks or MCP servers.
+- **Removal.** Run `claude plugin uninstall pstack@cursor-plugins`. Later installs do not add it back without `--with-pstack`.
+
+To install it yourself:
+
+```bash
+claude plugin marketplace add cursor/plugins
+claude plugin install pstack@cursor-plugins
+```
+
+To update it yourself, run `claude plugin marketplace update cursor-plugins`, then `claude plugin update pstack@cursor-plugins`.
+
 ### From the Anthropic Directory
 
-Intuitive Software Design and Humanizer are also listed in the Anthropic Directory, the plugin catalog in Claude, where you can enable them instead. The update commands above apply to marketplace installs. This guide did not verify how the Directory delivers updates, so check a Directory companion's listing for its current version. Claude Code lists a plugin enabled there as `<plugin>@synced`. A full install leaves a companion that exists only that way alone, because an installed marketplace copy of the same plugin would load instead of the synced one. When both exist, it updates the marketplace copy and notes that this copy is the one that loads. The Anthropic Directory is separate from the `claude-plugins-official` Claude Code marketplace, which did not list any of these four companions on 2026-11-03.
+Intuitive Software Design and Humanizer are also listed in the Anthropic Directory, the plugin catalog in Claude, where you can enable them instead. The update commands above apply to marketplace installs. This guide did not verify how the Directory delivers updates, so check a Directory companion's listing for its current version. Claude Code lists a plugin enabled there as `<plugin>@synced`. The installer leaves a companion that exists only that way alone, because an installed marketplace copy of the same plugin would load instead of the synced one. When both exist, it updates the marketplace copy and notes that this copy is the one that loads. The Anthropic Directory is separate from the `claude-plugins-official` Claude Code marketplace, which did not list any of these four companions on 2026-11-03.
 
 ### Using companions with this playbook
 
 - The playbook's global instructions still apply inside a companion's workflow: a download, package install, network or paid call, or hook change that the user's request does not cover needs their approval; retained behavioral tests are E2E by default; and helpers stay optional and bounded.
-- Impeccable's own README notes that in Claude Code, installed command hooks run even when you deny the model's own commands, so a first edit can download its engine. Review any hooks a plugin installs before unattended runs. A full install installs Impeccable with its `SessionStart`, `PostToolUse`, and `Stop` hooks; to review them first, run the installer with `--skip-companions` (`-SkipCompanions`) and install Impeccable yourself afterwards.
-- A copy of a companion kept directly under `$CLAUDE_HOME/skills/`, such as an older `intuitive-software-design` or `design-taste-frontend`, is a separate installation that loads alongside the plugin and never updates. The playbook installer never removes it, and a full install that runs the companion step warns when it finds one; remove it yourself once the plugin is installed, so only the latest version is active.
+- Invoking a pstack workflow does not waive the playbook's or the repository's testing and comment rules. Where a workflow such as `tdd` or `no-comments` conflicts with them, the agent names the conflict and follows the more authoritative instruction, or asks.
+- Impeccable's own README notes that in Claude Code, installed command hooks run even when you deny the model's own commands, so a first edit can download its engine. Review any hooks a plugin installs before unattended runs. An install in either mode installs Impeccable with its `SessionStart`, `PostToolUse`, and `Stop` hooks; to review them first, run the installer with `--skip-companions` (`-SkipCompanions`) and install Impeccable yourself afterwards.
+- A copy of a companion kept directly under `$CLAUDE_HOME/skills/`, such as an older `intuitive-software-design` or `design-taste-frontend`, is a separate installation that loads alongside the plugin and never updates. The playbook installer never removes it, and an install that runs the companion step warns when it finds one; remove it yourself once the plugin is installed, so only the latest version is active.
+
+## Skill Listing Budget
+
+Claude Code always lists every installed skill's name to the model, but it lists skill descriptions only within a budget. When the listing exceeds that budget, Claude Code drops the descriptions of the least-used skills. The model then sees those skills by name only: it can still invoke one by name, but it is less likely to choose it on its own. This is why the global instructions name the skill that owns each procedure.
+
+- The budget is the `skillListingBudgetFraction` setting, which defaults to 0.01 (1%) of the context window. The `SLASH_COMMAND_TOOL_CHAR_BUDGET` environment variable sets it to a fixed number of characters instead, and the fallback is 8,000 characters. Each entry is capped at 1,536 characters (`skillListingMaxDescChars`).
+- Run `/doctor` in a session to see how much context the listing uses and which skills contribute most.
+- The playbook's skills, the companion plugins' model-invocable skills, and your own skills share this budget. Every install prints the size of the playbook's own names and descriptions so that you can compare it with `/doctor`.
+- To keep descriptions for the skills you rely on, set `skillOverrides` for a skill you rarely want chosen automatically. The values are `"on"`, `"name-only"`, `"user-invocable-only"`, and `"off"`; `"name-only"` keeps the skill listed by name without its description. `skillOverrides` does not apply to skills from a marketplace plugin, so it cannot shorten a companion's entries; manage those through `/plugin`, for example by disabling the plugin.
+- A larger budget spends more context on every turn. The installer changes none of these settings.
+
+Checked against the Claude Code documentation on 2026-12-18.
 
 ## Validation Checklist
 
@@ -337,8 +383,8 @@ Files that must exist:
 - `$CLAUDE_HOME/CLAUDE.md` — present, or intentionally left as a pointer-only file
 - `$CLAUDE_HOME/.coding-agent-playbook-claude-code-managed-files.tsv` — lists every current managed support file exactly once
 - `$CLAUDE_HOME/agents/` — `local-orchestrator.md`, `read-only-explorer.md`, `senior-reviewer.md`, `docs-researcher.md`, `test-triager.md`, `isolated-worker.md`
-- `$CLAUDE_HOME/skills/` — every package under the repository's `skills/` directory, 28 in this release, each with `SKILL.md` and every file it ships, byte-identical to the source
-- `$CLAUDE_HOME/skills/local-ci-preflight/` — `SKILL.md`; in `assets/`, `LOCAL_VALIDATION.template.md`, `claude-md-local-validation.md`, and the `git-staging/` starter; and in `references/`, `project-hooks.md`
+- `$CLAUDE_HOME/skills/` — every package under the repository's `skills/` directory, 29 in this release, each with `SKILL.md` and every file it ships, byte-identical to the source
+- `$CLAUDE_HOME/skills/local-ci-preflight/` — `SKILL.md`; in `assets/`, `LOCAL_VALIDATION.template.md`, `claude-md-local-validation.md`, and the `git-staging/` starter; and in `references/`, `preflight.md` and `project-hooks.md`
 - `$CLAUDE_HOME/skills/feature-branch-lifecycle/references/branching-rule.md`
 - `$CLAUDE_HOME/skills/handoff/references/context-contract.md`
 - `$CLAUDE_HOME/skills/session-cleanup/references/post-session-cleanup-methodology.md`
@@ -346,7 +392,7 @@ Files that must exist:
 - `$CLAUDE_HOME/skills/task-graph-orchestration/references/templates/task-graph.md`
 - `$CLAUDE_HOME/skills/worktree-lifecycle/references/` — `worktrees.md`, `templates/worktree-manifest.md`
 - `$CLAUDE_HOME/skills/multi-session-coordination/references/` — `multi-session-coordination.md`, `templates/active-work-record.md`
-- `$CLAUDE_HOME/skills/reference-doc-routing/references/` — `README.md`, `engineering-design.md`, `reference-doc-routing.md`, `runtime-resources.md`, and `templates/` with the eight repository-documentation starters
+- `$CLAUDE_HOME/skills/reference-doc-routing/references/` — `README.md`, `engineering-design.md`, `reference-doc-routing.md`, `runtime-resources.md`, `Software_Development_Glossary.md`, and `templates/` with the eight repository-documentation starters
 
 Frontmatter and policy:
 
@@ -379,14 +425,15 @@ Content:
 - Task-graph guidance treats nodes as work outcomes with dependencies; a node never implies a helper, and the helper launch allowance, graph dependencies, approval gates, and worktree permits are distinct controls.
 - Branch guidance routes feature work that may use one or more development branches to `feature-branch-lifecycle`, keeps the detailed procedure in that skill's packaged reference rather than the global instructions, and states that the sequence grants no authority to open or merge pull requests, delete branches, or promote production.
 - Design guidance asks for the whole affected flow to be understood first, for existing components, dialogs, hooks, validators, and utilities to be reused, composed, extended, or improved before new code is written, for a substantial replacement to be justified by evidence of a significant benefit over improving the existing implementation, and accepts shared code only for a current need, a real boundary or invariant, an established convention, or meaningful duplication removed.
-- Testing guidance starts with zero new permanent tests, justifies each new case by a credible wrong result the remaining checks would accept, keeps E2E as the default for retained behavioral tests, permits a lasting focused test only under an explicit repository policy for a specified rule impractical to exercise through a supported entry point, diagnoses a failed check against the requirement first, removes task-created diagnostic tests once passing coverage carries their required assertions, keeps build, lint, type checking, and static validation as valid evidence, preserves required repository gates and user tests, and migrates existing suites only within authorized scope.
+- Testing guidance starts with zero new permanent tests, prefers existing checks and direct observation, identifies a specific failure those checks would miss before any temporary or permanent test is built, justifies each new case by a credible wrong result the remaining checks would accept, keeps E2E as the default for retained behavioral tests, permits a lasting focused test only under an explicit repository policy for a specified rule impractical to exercise through a supported entry point, diagnoses a failed check against the requirement first, removes task-created diagnostic tests once passing coverage carries their required assertions, keeps build, lint, type checking, and static validation as valid evidence, preserves required repository gates and user tests, and migrates existing suites only within authorized scope.
 - Runtime guidance, held in the `reference-doc-routing` skill's runtime-resources reference, recovers and reuses the established environment in dependency order before creating another, bounds recovery at two cycles unless a project runbook sets another finite limit, starts browser tests with one worker when safe capacity is unverified or heavy jobs overlap, prefers tools that leave the user's active application in focus, and tears down only task-owned resources.
 - Project-hook guidance in `local-ci-preflight` prefers a code change or project check, uses the narrowest Claude Code `PreToolUse` hook when the tool action itself must be intercepted, and verifies the rejected and allowed cases through Claude Code.
-- Local preflight guidance runs cheap checks before builds and dependent E2E checks, keeps local evidence separate from remote acceptance, and grants no authority to push, deploy, call cloud services, start shared services, or dispatch remote CI.
-- Legacy-path guidance routes superseded code, duplicate writers, old contracts, and fallbacks to `legacy-path-retirement`, which requires dependency evidence or an explicit retention requirement, treats a search that finds nothing as an evidence gap rather than proof, treats hypothetical users and obsolete test accounts as no support commitment, decides data retention separately, and preserves correctness safeguards.
+- Local preflight guidance runs the existing checks directly for an ordinary local change, uses the full preflight for CI setup, workflow changes, failure diagnosis, and before a push, pull request, or CI dispatch, runs cheap checks before builds and dependent E2E checks, keeps local evidence separate from remote acceptance, and grants no authority to push, deploy, call cloud services, start shared services, or dispatch remote CI.
+- Legacy-path guidance routes ending support, uncertain dependencies, duplicate writers, old contracts, and fallbacks to `legacy-path-retirement`, skips it for an internal substitution that leaves the contracts unchanged, and the skill requires dependency evidence or an explicit retention requirement, treats a search that finds nothing as an evidence gap rather than proof, treats hypothetical users and obsolete test accounts as no support commitment, decides data retention separately, and preserves correctness safeguards.
 - Handoff guidance names only session actions Claude Code supports, never offers a resume, fork, branch, or cross-session message as a fresh continuation, and authorizes preparing the continuation rather than continuing the work.
 - Session-cleanup guidance derives its surface from the repository against a verified baseline, preserves unrelated work, and routes branch deletion and worktree removal to their own lifecycle skills.
-- `skills/reference-doc-routing/references/engineering-design.md` is installed and the global instructions point to it for non-trivial design decisions.
+- `skills/reference-doc-routing/references/engineering-design.md` is installed, and `reference-doc-routing` and `legacy-path-retirement` route non-trivial design decisions to it.
+- `skills/reference-doc-routing/references/Software_Development_Glossary.md` is installed for individual term lookups, and the global instructions name it for terminology that project context leaves unclear.
 - Worktree guidance states that an isolated subagent branches from the repository default branch rather than the parent's `HEAD` unless `worktree.baseRef` is `"head"`.
 - No non-Claude configuration paths, subagent schemas, or command vocabulary were introduced.
 
@@ -431,6 +478,7 @@ $CLAUDE_HOME/skills/session-cleanup/
 $CLAUDE_HOME/skills/local-ci-preflight/
 $CLAUDE_HOME/skills/aws-local-preflight/
 $CLAUDE_HOME/skills/multi-role-repo-review/
+$CLAUDE_HOME/skills/repository-assessment/
 $CLAUDE_HOME/skills/technical-debt-auditor/
 $CLAUDE_HOME/skills/platform-documentation/
 $CLAUDE_HOME/skills/production-pass-orchestrator/

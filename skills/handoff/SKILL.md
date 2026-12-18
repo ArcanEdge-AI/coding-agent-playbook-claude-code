@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Use when the user asks for a handoff, a fresh continuation session, a clean start that keeps the context, or to carry "everything we have worked on, researched, explored, validated, or verified" into a new Claude Code session. Assembles a complete, evidence-labelled context package, delivers it as a self-contained seed prompt (with a durable file when warranted), and names only session actions Claude Code actually supports for starting the new session. Authorizes preparing the continuation, not continuing the work.
+description: Prepare a fresh Claude Code session with the complete material context from the current work when the user asks for a handoff, a fresh continuation session, or everything worked on, researched, explored, validated, and verified.
 ---
 
 # Handoff
