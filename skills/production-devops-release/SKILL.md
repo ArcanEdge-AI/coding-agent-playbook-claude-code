@@ -1,6 +1,6 @@
 ---
 name: production-devops-release
-description: Review DevOps, CI/CD, deployment, release, rollback, environment configuration, build scripts, validation commands, branch protection assumptions, monitoring readiness, secret management assumptions, health checks, and production/staging separation during a production-readiness pass. Use when a production pass needs release-readiness review or the repository must be ready to build, deploy, roll back, and operate.
+description: Review DevOps, CI/CD, deployment, release, rollback, environment configuration, build scripts, validation commands, branch protection assumptions, monitoring readiness, secret management assumptions, health checks, and production/staging separation during a production-readiness pass.
 ---
 
 # Production DevOps Release
@@ -57,6 +57,10 @@ Resolve the task mode first: assessment-only work reports findings without sourc
    - `DEPLOYMENT_NOTES.md`
 8. Document rollback steps or rollback gaps.
 9. Record risks in the requested deliverable; update `RISK_REGISTER.md` only when a repository report is in scope.
+
+## Before expanding automation
+
+Trace one representative change through the proposed workflow in an authorized, isolated environment. Verify that a correct result passes and a known bad result stops before delivery. If the workflow cannot detect failure reliably, fix or flag that gap before increasing its reach. Check rollback and the quality signals that matter to users, such as reverts and interaction latency, alongside throughput. Passing checks do not grant merge or deployment authority.
 
 ## Severity guidance
 

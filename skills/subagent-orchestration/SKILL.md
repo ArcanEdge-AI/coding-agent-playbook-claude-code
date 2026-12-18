@@ -1,6 +1,6 @@
 ---
 name: subagent-orchestration
-description: Use when considering or carrying out delegation to Claude Code subagents — deciding whether a helper is worth its cost at all, which role fits, which model the work needs, how to write an assignment that comes back usable, how to run several safely in parallel, and how to verify results before accepting them. Not needed to apply a role's perspective directly. Use multi-session-coordination instead when other independent Claude Code sessions already own related work.
+description: Use when considering or carrying out bounded delegation to Claude Code subagents. Uses subagents sparingly when a concrete benefit justifies the overhead or independent assistance is required, with task-based model routing, finite scope, and main-session verification.
 ---
 
 # Subagent Orchestration
@@ -140,6 +140,8 @@ A returned result is a claim.
 When two subagents disagree, resolve it against primary evidence — code, tests, schemas, logs, runtime behavior. Do not prefer the more confident one.
 
 One retry with a sharper assignment is reasonable, after you state the failure evidence and what will change; it consumes the allowance and stays on the default route for the work or the user's selection for that assignment — a different model is not a substitute for a sharper assignment. A second identical failure is information: report the blocker. Prefer a bounded correction or finishing the piece yourself over a chain of reviewers, and never cancel required verification to finish sooner.
+
+When a helper stalls, take over the feasible authorized work yourself. A stalled helper returns without its acceptance evidence, reports a blocker it cannot clear, or, running in the background, stops making progress. Before you take over, confirm that it has returned or been stopped through the supported controls, so nothing is still writing, and resolve any conflicting writes it left in the workspace. Then inspect its partial results, reuse what is valid, and recheck the outputs it affected. Sending the same subagent a follow-up message continues its assignment rather than taking it over, and it counts as a retry. Taking over never bypasses missing authority, the required route, or an independent-review gate: work that needed independent judgment still needs it. Do not repeat an unchanged approach.
 
 Require independent verification for consequential changes to access boundaries, irreversible migrations, changes of comparable risk, and any repository-mandated review. Choose evidence or a qualified reviewer appropriate to that risk, keep separate human approvals in place, and report an unmet gate when the required check is unavailable.
 

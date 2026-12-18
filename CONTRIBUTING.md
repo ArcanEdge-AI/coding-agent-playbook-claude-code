@@ -73,7 +73,7 @@ Several rules here depend on documented Claude Code behavior. An earlier revisio
 
 CI runs the automated checks. Run them locally first with `bash scripts/validate.sh`.
 
-- `install/install.py` compiles, and a full-mode install into a temporary `CLAUDE_CONFIG_DIR` succeeds and exits 0; a repeat install is a no-op and a dry run creates nothing. The companion plugin step runs only against the validator's stub `claude` and passes its scenarios, and no other installer run calls `claude`.
+- `install/install.py` compiles, and a full-mode install into a temporary `CLAUDE_CONFIG_DIR` succeeds and exits 0; a repeat install is a no-op and a dry run creates nothing. The companion plugin step, which both modes run and which installs the optional pstack only with `--with-pstack`, runs only against the validator's stub `claude` and passes its scenarios, and no other installer run calls `claude`.
 - `install.sh` and `install.ps1` stay thin launchers for `install.py`. With `pwsh` available they produce a byte-identical Claude Code home in both modes; CI checks this, and `scripts/validate.sh` skips it when `pwsh` is absent.
 - Markdown fenced code blocks are balanced, every repository path referenced in Markdown exists, and every `references/`, `scripts/`, or `assets/` path written inside a skill — bare or as `<skill-base-dir>/...` (or `<skill-dir>/...`) — resolves inside that skill's package. A project's own path is written with a leading `./`. Nothing outside `skills/` refers to a top-level `references/` path.
 - `SKILL.md` files include `name` and `description` frontmatter.
@@ -82,7 +82,7 @@ CI runs the automated checks. Run them locally first with `bash scripts/validate
 - `README.md`'s repository-structure block matches the actual tree.
 - Unix shell scripts remain LF-only.
 - Testing guidance keeps E2E as the default for retained behavioral tests, requires a distinct, credible regression for each new case, and permits a lasting focused test only under an explicit repository policy for a specified rule impractical to exercise through a supported entry point. Task-created diagnostic tests go once passing coverage carries their required assertions. Static checks, required assertions, existing tests, and repository gates are preserved.
-- No third-party skill is vendored. A companion links to its official Claude distribution, has a `THIRD_PARTY.md` row, states availability and install commands only as far as they were verified, with the date, and pins no version. The install instructions tell users that each companion downloads separately from its official source and that a full install installs or updates it to its latest version. `COMPANIONS` in `install/install.py` lists the same companions as INSTALL.md's table.
+- No third-party skill is vendored. A companion links to its official Claude distribution, has a `THIRD_PARTY.md` row, states availability and install commands only as far as they were verified, with the date, and pins no version. The install instructions tell users that each companion downloads separately from its official source, that an install in either mode installs or updates it to its latest version, and that pstack installs only on request. `COMPANIONS` in `install/install.py` lists the same companions as INSTALL.md's table.
 - Any change to the facts listed above was verified against current Claude Code documentation and reflected in `CLAUDE.md`.
 - The change adds nothing for another coding-agent environment.
 - No sensitive or private material was added.

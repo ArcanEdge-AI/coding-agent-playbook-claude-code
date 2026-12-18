@@ -1,6 +1,6 @@
 ---
 name: production-pass-orchestrator
-description: Coordinate a production-readiness pass across a codebase with eleven specialist review lanes (security, testing, performance, DevOps, reliability, API readiness, database integrity, UX, architecture, code quality, and documentation), followed by risk classification, implementation sequencing, validation, and a go/no-go release recommendation. Use when the user wants a complete production pass rather than a narrow single-area review.
+description: Coordinate a production-readiness pass across a codebase with specialist review lanes for security, testing, performance, DevOps, reliability, API readiness, database integrity, UX, architecture, code quality, documentation, risk classification, implementation sequencing, validation, and go/no-go release readiness. Use when the user wants a complete production pass rather than a narrow single-area review.
 ---
 
 # Production Pass Orchestrator

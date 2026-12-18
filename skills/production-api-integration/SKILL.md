@@ -1,6 +1,6 @@
 ---
 name: production-api-integration
-description: Review API and integration readiness for production, including request validation, response consistency, status codes, auth, authorization, pagination, rate limiting, idempotency, webhooks, third-party failures, timeout handling, retry behavior, sensitive data exposure, and API documentation. Use when a production pass needs API or integration review, or when a repository exposes or consumes APIs, uses webhooks, or depends on third-party services.
+description: Review API and integration readiness for production, including request validation, response consistency, status codes, auth, authorization, pagination, rate limiting, idempotency, webhooks, third-party failures, timeout handling, retry behavior, sensitive data exposure, and API documentation.
 ---
 
 # Production API Integration

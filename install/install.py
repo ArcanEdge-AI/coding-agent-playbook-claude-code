@@ -22,19 +22,23 @@ What a run does, in order:
    matches the hash recorded at install time. Customized copies are preserved
    and reported. Files never recorded in the manifest are never touched.
 6. Writes the managed-file manifest and validates the installed result.
-7. In full mode, unless ``--skip-companions`` is given, installs or updates the
-   companion plugins to the latest version each publisher's marketplace lists,
-   through Claude Code's own CLI (``claude plugin``) in the same home. Nothing is
-   pinned or recorded. A companion that is only synced from claude.ai, or that is
-   already installed from another marketplace, is left alone, and so is a
-   marketplace name that another source already uses.
+7. Prints the size of the playbook's skill names and descriptions, which share
+   Claude Code's skill-listing budget with every other installed skill.
+8. In either mode, unless ``--skip-companions`` is given, installs or updates
+   the companion plugins to the latest version each publisher's marketplace
+   lists, through Claude Code's own CLI (``claude plugin``) in the same home.
+   Nothing is pinned or recorded. A companion that is only synced from
+   claude.ai, or that is already installed from another marketplace, is left
+   alone, and so is a marketplace name that another source already uses. The
+   optional pstack companion is installed only with ``--with-pstack``, and is
+   then updated while it stays installed and enabled.
 
 ``--dry-run`` reports every step with "Would ..." wording, changes nothing, and
 runs no ``claude`` command.
 
 Exit codes: 0 when everything requested succeeded; 1 when the playbook install
-failed or did not validate; 3 when the playbook files are installed and verified
-but a companion plugin step failed.
+failed or did not validate; 2 when the arguments are invalid; 3 when the
+playbook files are installed and verified but a companion plugin step failed.
 
 ``CLAUDE_HOME`` is ``$CLAUDE_CONFIG_DIR`` when that is set, otherwise
 ``~/.claude`` — the same resolution Claude Code uses for its home directory, so
@@ -116,6 +120,7 @@ class Companion:
     marketplace: str  # the "name" in the publisher's .claude-plugin/marketplace.json
     source: str  # the GitHub repository that publishes the marketplace
     skill_dirs: Tuple[str, ...]  # names a standalone copy would use under skills/
+    optional: bool = False  # installed only on request; updated on later runs while installed and enabled
 
     @property
     def plugin_id(self) -> str:
@@ -123,13 +128,17 @@ class Companion:
 
 
 # INSTALL.md, Companion Plugins, documents each one. No version is pinned or
-# recorded here: every full install moves each companion to the latest version
-# its marketplace lists.
+# recorded here: every install moves each companion to the latest version its
+# marketplace lists. An optional companion installs only with its opt-in flag,
+# then stays updated while it is installed and enabled.
 COMPANIONS = (
     Companion("intuitive-software-design", "arcanedge-plugins", "ArcanEdge-AI/intuitive-software-design", ("intuitive-software-design",)),
     Companion("impeccable", "impeccable", "pbakaus/impeccable", ("impeccable",)),
     Companion("taste-skill", "taste-skill", "Leonxlnx/taste-skill", ("design-taste-frontend", "taste-skill")),
     Companion("humanizer", "humanizer", "blader/humanizer", ("humanizer",)),
+    # Its skill names, such as tdd, are generic enough to collide with a user's
+    # own skills, so no standalone-copy warning is attempted for it.
+    Companion("pstack", "cursor-plugins", "cursor/plugins", (), optional=True),
 )
 
 
@@ -281,10 +290,15 @@ def check_agent_definition(name: str, text: str) -> List[str]:
 
 
 class Installer:
-    def __init__(self, mode: str, dry_run: bool, include_companions: bool = True) -> None:
+    def __init__(
+        self, mode: str, dry_run: bool, include_companions: bool = True, pstack: Optional[bool] = None
+    ) -> None:
         self.mode = mode
         self.dry_run = dry_run
         self.include_companions = include_companions
+        # None keeps an installed, enabled pstack updated; True installs or updates
+        # it; False leaves it alone for this run.
+        self.pstack = pstack
         self.failures: List[str] = []
         self.companion_failures: List[str] = []
         self.script_dir = Path(__file__).resolve().parent
@@ -660,13 +674,25 @@ class Installer:
             "publisher's marketplace, at the latest version that marketplace lists."
         )
         cli = shutil.which("claude")
-        ids = ", ".join(companion.plugin_id for companion in COMPANIONS)
+        requested = [companion for companion in COMPANIONS if not companion.optional or self.pstack is True]
+        ids = ", ".join(companion.plugin_id for companion in requested)
         if self.dry_run:
             if cli:
                 self.say(
                     f"[dry-run] Would refresh or add each companion's marketplace, then install or update "
                     f"{ids} to the latest version with {cli}."
                 )
+                for companion in COMPANIONS:
+                    if companion in requested:
+                        continue
+                    if self.pstack is False:
+                        self.say(f"[dry-run] --without-pstack: {companion.plugin_id} would be left alone.")
+                    else:
+                        self.say(
+                            f"[dry-run] {companion.plugin_id} is optional: a real run would update it only if it is "
+                            f"already installed at user scope and enabled, and would install it only "
+                            "with --with-pstack (-WithPstack with install.ps1)."
+                        )
             else:
                 self.say(
                     "[dry-run] The Claude Code CLI ('claude') is not on PATH, so a real run would not install or "
@@ -689,7 +715,11 @@ class Installer:
         if marketplaces is None:
             return
         by_name = {str(entry.get("name")): entry for entry in marketplaces}
-        outcomes = [self.refresh_companion(cli, companion, plugins, by_name) for companion in COMPANIONS]
+        outcomes = [
+            self.refresh_companion(cli, companion, plugins, by_name)
+            for companion in COMPANIONS
+            if companion in requested or self.track_optional(companion, plugins)
+        ]
         self.warn_about_standalone_copies()
         # `claude plugin update` also exits 0 when the plugin is already at its
         # latest version, so an "updated" outcome includes that case; the CLI's
@@ -762,6 +792,52 @@ class Installer:
                 "instead of the synced one."
             )
         return "updated" if installed else "installed"
+
+    def track_optional(self, companion: Companion, plugins: List[Dict[str, object]]) -> bool:
+        """Whether an optional companion nobody requested this run is kept updated.
+
+        Only an enabled user-scope install from the publisher's marketplace is
+        tracked. The line printed here is not a companion outcome, so it does not
+        count toward the totals.
+        """
+        if self.pstack is False:
+            self.say(f"Leaving {companion.plugin_id} alone (--without-pstack).")
+            return False
+        entries = [entry for entry in plugins if entry.get("id") == companion.plugin_id and entry.get("scope") == "user"]
+        if any(entry.get("enabled") is not False for entry in entries):
+            return True
+        if entries:
+            self.say(f"{companion.plugin_id} is installed but disabled, so it is left alone.")
+        else:
+            self.say(
+                f"{companion.plugin_id} is optional and was not requested; pass --with-pstack "
+                "(-WithPstack with install.ps1) to install it."
+            )
+        return False
+
+    def report_skill_listing(self) -> None:
+        """Print the size of the playbook's skill names and descriptions.
+
+        Claude Code lists every skill the model can invoke, with its description,
+        within one budget that every installed skill shares, and drops the
+        descriptions of the least-used skills when the listing exceeds it. This
+        step only reads the sources and never changes the exit code.
+        """
+        total = 0
+        listed = 0
+        for name in self.skill_names:
+            data = parse_frontmatter((self.source_skills / name / "SKILL.md").read_text(encoding="utf-8"))
+            if data.get("disable-model-invocation", "").lower() == "true":
+                continue
+            listed += 1
+            total += len(name) + len(data.get("description", "").strip("\"'"))
+        self.say()
+        self.say(
+            f"Skill listing: the playbook's {listed} skills carry about {total:,} characters of names and "
+            "descriptions. Claude Code shares one listing budget across all skills and drops the descriptions of "
+            "the least-used ones when it is exceeded. Run /doctor in a session to check; INSTALL.md, Skill "
+            "Listing Budget, describes the settings."
+        )
 
     def warn_about_standalone_copies(self) -> None:
         for companion in COMPANIONS:
@@ -874,14 +950,9 @@ class Installer:
         self.write_manifest(current)
         self.retire_legacy_manifest()
         self.validate_installed()
+        self.report_skill_listing()
 
-        if self.mode != "full":
-            companion_note = (
-                "Support-only mode leaves the companion plugins alone. They are not part of this playbook: "
-                "download each one from its official source at its latest version, as INSTALL.md, Companion "
-                "Plugins, describes."
-            )
-        elif not self.include_companions:
+        if not self.include_companions:
             companion_note = (
                 "Companion plugins skipped (--skip-companions). They are not part of this playbook: download "
                 "each one from its official source at its latest version, as INSTALL.md, Companion Plugins, "
@@ -947,9 +1018,26 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--skip-companions",
         action="store_true",
-        help="Do not install or update the companion plugins. Full mode installs or updates them by default.",
+        help="Do not install or update the companion plugins. Both modes install or update them by default.",
     )
-    return parser.parse_args(list(argv) if argv is not None else None)
+    pstack = parser.add_mutually_exclusive_group()
+    pstack.add_argument(
+        "--with-pstack",
+        dest="pstack",
+        action="store_true",
+        default=None,
+        help="Also install the optional pstack companion plugin (pstack@cursor-plugins); later installs keep it updated while it is installed and enabled.",
+    )
+    pstack.add_argument(
+        "--without-pstack",
+        dest="pstack",
+        action="store_false",
+        help="Leave the optional pstack companion alone for this run without removing it.",
+    )
+    args = parser.parse_args(list(argv) if argv is not None else None)
+    if args.pstack is not None and args.skip_companions:
+        parser.error("--with-pstack and --without-pstack apply to the companion step, which --skip-companions turns off.")
+    return args
 
 
 def main(argv: Optional[Iterable[str]] = None) -> int:
@@ -964,7 +1052,9 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     args = parse_args(argv)
     mode = "support-only" if args.support_only else "full"
     try:
-        return Installer(mode=mode, dry_run=args.dry_run, include_companions=not args.skip_companions).run()
+        return Installer(
+            mode=mode, dry_run=args.dry_run, include_companions=not args.skip_companions, pstack=args.pstack
+        ).run()
     except (OSError, ValueError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1

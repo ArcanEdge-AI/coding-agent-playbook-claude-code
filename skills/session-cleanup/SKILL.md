@@ -1,6 +1,6 @@
 ---
 name: session-cleanup
-description: Use at the end of substantial coding work — a long session, several compactions, many commits, interrupted runs, or work done by more than one agent or session — and whenever the user asks for a final cleanup or integrity pass. Reconstructs the complete work delta from the repository against a verified integration baseline, removes in-scope debris, abandoned approaches, speculative compatibility code, and unnecessary complexity, preserves unrelated changes, runs the project's own checks, and reports the final state honestly. Not an audit after every edit, and not authority for destructive cleanup, commits, branch deletion, or worktree removal.
+description: Use at the end of substantial coding work or when asked for a final cleanup or integrity pass over the current branch/work delta; compare against a verified integration baseline, remove in-scope debris and unnecessary complexity, preserve unrelated changes, and report validation honestly. It is not an audit after every edit or authorization for destructive cleanup.
 ---
 
 # Session Cleanup

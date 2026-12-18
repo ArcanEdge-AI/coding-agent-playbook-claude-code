@@ -32,6 +32,8 @@ Cost of the change:
 12. Can another engineer understand the purpose and the constraints from the code and its necessary documentation, without this conversation?
 13. On current evidence, does this make likely future changes easier without building for hypothetical ones?
 
+For maintainability, check whether each module has a cohesive responsibility, names describe intent, data flow is explicit, and error handling covers realistic failures. Follow local conventions.
+
 ## Earned abstractions
 
 An abstraction earns its place by delivering a concrete benefit now. The benefit can be a real boundary or invariant, meaningful duplication removed, demonstrated variability isolated, or change amplification reduced. Repetition alone is not a reason to generalize, and use-count alone is not a reason to refuse.

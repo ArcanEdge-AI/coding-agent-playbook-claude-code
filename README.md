@@ -47,7 +47,7 @@ The easiest install path is to give this repository URL to your coding agent:
 ```text
 Install this globally: https://github.com/ArcanEdge-AI/coding-agent-playbook-claude-code
 
-Follow the repository's INSTALL.md exactly. Use full mode even when an older installation exists; do not infer support-only mode unless I explicitly request it. Preserve my existing instructions, back up anything you change, and install the global instructions, the self-contained skill packages, and the custom subagents. Let the installer also download the companion plugins INSTALL.md lists from their official sources and install or update each one to its latest version. Then report the installed files, the validation results, and each companion's result.
+Follow the repository's INSTALL.md exactly. Use full mode even when an older installation exists; do not infer support-only mode unless I explicitly request it. Preserve my existing instructions, back up anything you change, and install the global instructions, the self-contained skill packages, and the custom subagents. Let the installer also download the companion plugins INSTALL.md lists from their official sources and install or update each one to its latest version, skipping the optional pstack unless I ask for it. Then report the installed files, the validation results, and each companion's result.
 ```
 
 That is the intended public experience: users should not need to understand the file layout before installation. The agent should read `INSTALL.md`, clone or fetch the repository, install into user-level Claude Code configuration locations under the resolved Claude Code home, validate the result, let the installer install or update the companion plugins to their latest versions through Claude Code's own plugin commands, and report what changed.
@@ -57,7 +57,7 @@ Support-only is an explicit pointer-only configuration, not an update mode. Use 
 ```text
 Install this in support-only mode: https://github.com/ArcanEdge-AI/coding-agent-playbook-claude-code
 
-I already added the global custom instructions manually. Follow INSTALL.md, but do not duplicate the full instructions into CLAUDE.md. Install the skill packages and custom subagents only, then install or update the companion plugins INSTALL.md lists to their latest versions from their official sources.
+I already added the global custom instructions manually. Follow INSTALL.md, but do not duplicate the full instructions into CLAUDE.md. Install the skill packages and custom subagents only, then install or update the companion plugins INSTALL.md lists to their latest versions from their official sources, skipping the optional pstack unless I ask for it.
 ```
 
 ---
@@ -86,7 +86,7 @@ bash install/install.sh --full
 pwsh -ExecutionPolicy Bypass -File install/install.ps1 -Full
 ```
 
-In full mode, once the playbook files are installed and verified, the installer also downloads the companion plugins: it runs Claude Code's own `claude plugin` commands to install each missing companion and update each installed one to the latest version its publisher's marketplace lists. Pass `--skip-companions` (`-SkipCompanions`) to leave them alone. Support-only mode is `--support-only` (`-SupportOnly` for the PowerShell launcher) and never touches them. A dry run reports every step with `Would ...` wording, creates nothing, and runs no `claude` command:
+Once the playbook files are installed and verified, the installer also downloads the companion plugins: it runs Claude Code's own `claude plugin` commands to install each missing companion and update each installed one to the latest version its publisher's marketplace lists. Pass `--skip-companions` (`-SkipCompanions`) to leave them alone. Pass `--with-pstack` (`-WithPstack`) to add the optional pstack companion; later installs keep it updated while it is installed and enabled. Support-only mode is `--support-only` (`-SupportOnly` for the PowerShell launcher) and handles the companions the same way. A dry run reports every step with `Would ...` wording, creates nothing, and runs no `claude` command:
 
 ```bash
 python3 install/install.py --full --dry-run
@@ -96,8 +96,8 @@ python3 install/install.py --full --dry-run
 
 The repository bundles none of these:
 
-- **Companion plugins**: Intuitive Software Design, Impeccable, Taste, and Humanizer. They are part of the full setup, but each one downloads from its official source, never from this repository. A full install does that for you and moves each companion to its latest version on every run, so nothing is pinned. In support-only mode, with `--skip-companions`, or without the `claude` CLI on `PATH`, install and update them yourself with the commands in [INSTALL.md](INSTALL.md#companion-plugins).
-- **Python 3.9 or later** for the helper scripts some skills run. The installer itself needs Python 3.8 or later.
+- **Companion plugins**: Intuitive Software Design, Impeccable, Taste, and Humanizer, plus the optional pstack when you pass `--with-pstack`. They are part of the full setup, but each one downloads from its official source, never from this repository. An install does that for you and moves each companion to its latest version on every run, so nothing is pinned. With `--skip-companions`, or without the `claude` CLI on `PATH`, install and update them yourself with the commands in [INSTALL.md](INSTALL.md#companion-plugins).
+- **Python 3.9 or later** for the helper scripts some skills run, and Python 3.10 or later for `repository-assessment` setup. The installer itself needs Python 3.8 or later. That setup also uses the project's own TypeScript compiler for web projects and an installed Go 1.18+ toolchain for Go projects; it downloads neither.
 - **Moto**, supplied by your project, when you use `aws-local-preflight`.
 - **A code-knowledge-graph tool such as GitNexus**, optionally, for `technical-debt-auditor`.
 
@@ -167,17 +167,18 @@ The intent is not to make the agent slower for its own sake. The intent is to ma
 | Install guide | `INSTALL.md` | Agent-readable install contract for one-prompt installation. |
 | Installer | `install/` | One standard-library Python installer, thin Bash and PowerShell launchers, and the support-only pointer text. |
 | Global instructions | `custom-instructions/` | Tool-agnostic behavior rules for elegant, maintainable code. Paste into your global `CLAUDE.md`. |
-| Prompts | `claude-prompts/` | Setup and active-project coordination prompts. |
+| Prompts | `claude-prompts/` | Setup, active-project coordination, and optional [Taste site briefs](claude-prompts/taste-sites.md). |
 | Workflow skills | `skills/` | Eleven self-contained packages — local CI preflight, task-graph, subagent, worktree, and feature-branch orchestration, session coordination, handoff to a fresh session, end-of-work cleanup, legacy-path retirement, document routing, and senior review — each shipping the references, templates, and assets it depends on: the local validation contract, the approved helper routes, delegation rules, the engineering-design decision aid, worktree lifecycle, the branching rule, session coordination, the handoff context contract, the cleanup methodology, and the repository documentation templates. |
 | AWS local preflight | [`aws-local-preflight`](skills/aws-local-preflight/SKILL.md) | Moto-first local coverage and fail-closed endpoint isolation for complete local application flows; extends the local CI contract and reports what still needs real AWS acceptance. |
+| Agent autonomy | [`repository-assessment`](skills/repository-assessment/SKILL.md) | Trace a workflow down the trust pyramid and identify where an agent can prevent or detect recurring mistakes. |
 | Repository reviews | [`multi-role-repo-review`](skills/multi-role-repo-review/SKILL.md), [`technical-debt-auditor`](skills/technical-debt-auditor/SKILL.md) | Evidence-backed cross-functional reviews and resumable technical-debt audits. |
 | Platform documentation | [`platform-documentation`](skills/platform-documentation/SKILL.md) | Discover behavior from the implementation, then write or correct documentation for its readers. |
 | Production readiness | [`production-pass-orchestrator`](skills/production-pass-orchestrator/SKILL.md), [`production-readiness-report`](skills/production-readiness-report/SKILL.md), and eleven specialist lanes | Evidence-backed assessments, scoped remediation, release gates, and client-facing reports across the complete production flow. |
 | Role definitions | `agents/` | Six Claude Code definitions — exploration, documentation, triage, implementation, review, and fan-out coordination — each usable as a perspective the root applies directly or as a bounded subagent assignment. |
-| Companion plugins | [`INSTALL.md`](INSTALL.md#companion-plugins), [`THIRD_PARTY.md`](THIRD_PARTY.md) | Intuitive Software Design, Impeccable, Taste, and Humanizer. Not bundled: each one downloads separately from its official Claude distribution — its project's Claude Code plugin marketplace or the Anthropic Directory. A full install installs or updates each one to its latest version through `claude plugin`. |
+| Companion plugins | [`INSTALL.md`](INSTALL.md#companion-plugins), [`THIRD_PARTY.md`](THIRD_PARTY.md) | Intuitive Software Design, Impeccable, Taste, and Humanizer, plus the optional pstack when you pass `--with-pstack`. Not bundled: each one downloads separately from its official Claude distribution — its project's Claude Code plugin marketplace or the Anthropic Directory. An install installs or updates each one to its latest version through `claude plugin`. |
 | Repository guidance | `CLAUDE.md` | Instructions for maintaining this public playbook repository. |
 
-The installer ships 28 skill packages. The eleven production specialist lanes are:
+The installer ships 29 skill packages. The eleven production specialist lanes are:
 
 | Skill | Focus |
 | --- | --- |
@@ -217,7 +218,19 @@ Understand the whole affected flow — entry points, shared behavior, business r
 
 An assessment request calls for inspection and an answer. An implementation request lets the agent choose the method, reuse prior decisions, and verify the result. When a required approval or a material product decision is missing, it holds only the affected action and continues the independent work.
 
-Start with zero new permanent tests. Use the existing checks, and keep end-to-end (E2E) coverage through supported UI, API, or CLI flows as the default. For each proposed case, identify the requirement and a credible wrong result the other checks would accept. A repository can expressly allow a lasting focused test for a specified rule that is impractical to exercise adequately through a supported entry point; an agent cannot grant itself that exception. Remove task-created diagnostic tests once passing coverage carries their required assertions.
+[Lauren Tan’s trust pyramid](https://www.youtube.com/watch?v=O_zcc6Xl12g&t=123s) helps decide where to invest when a mistake recurs. For example, suppose a save succeeds, the response times out and a retry creates a duplicate.
+
+| Layer | How it helps with a duplicate save |
+| --- | --- |
+| Codebase | Give the operation a stable identity and enforce uniqueness at the shared write boundary. |
+| Static analysis and automated checks | Make the operation ID required and check callers for missing IDs. |
+| Verification | Retry after a timeout with safe data and confirm one persisted record. A model can also explore concurrent retries. |
+| Prose | Explain when a second action represents a genuinely new request. |
+| Human review | Resolve disputed business intent and obtain any required approvals. |
+
+Start at the wide top with the codebase and move down as needed. Cost rises toward human review. Required reviews and approvals still apply at their designated point. The [architecture](skills/production-architecture-review/SKILL.md#check-dependency-boundaries), [code quality](skills/production-code-quality/SKILL.md#prevent-recurring-mistakes) and [QA](skills/production-testing-qa/SKILL.md#verify-the-outcome) guides cover these decisions, and the [`repository-assessment`](skills/repository-assessment/SKILL.md) skill traces a real workflow down the pyramid on request.
+
+Start with zero new permanent tests. Use the existing checks and direct observation first, and keep end-to-end (E2E) coverage through supported UI, API, or CLI flows as the default. Before writing any test, including a temporary one, identify the requirement and a credible wrong result the other checks would accept. A repository can expressly allow a lasting focused test for a specified rule that is impractical to exercise adequately through a supported entry point; an agent cannot grant itself that exception. Remove task-created diagnostic tests once passing coverage carries their required assertions.
 
 When a check fails, verify the expected behavior against the contract and try the failing case. Fix a demonstrated product defect. If a new optional harness makes an invalid assumption, correct or discard it and verify the intended requirement, giving a setup failure one evidence-based correction before leaving that approach. Build, lint, type checking, static validation, required repository gates, user tests, supported contracts, and data-preservation safeguards still apply in full, and working production code is not changed to satisfy a mock.
 
@@ -433,7 +446,7 @@ skills/worktree-lifecycle/references/templates/worktree-manifest.md
 
 When an authorized change leaves superseded code, a duplicate writer, an old contract, or a compatibility fallback behind, two opposite mistakes are common: keeping it forever "to be safe", or deleting it because a search came back empty.
 
-The `legacy-path-retirement` skill prefers one authoritative implementation within the affected scope. It keeps a compatibility path only for a demonstrated current dependency or an explicit retention requirement, and it treats a search that finds no caller as an evidence gap rather than proof of non-use — dynamic dispatch, configuration, stored data, and external clients do not show up in a symbol search.
+The `legacy-path-retirement` skill prefers one authoritative implementation within the affected scope. It keeps a compatibility path only for a demonstrated current dependency or an explicit retention requirement, and it treats a search that finds no caller as an evidence gap rather than proof of non-use — dynamic dispatch, configuration, stored data, and external clients do not show up in a symbol search. An internal substitution that leaves the contracts unchanged does not need it.
 
 Three decisions stay separate: what happens to the old code (retain, migrate, remove, or defer, on the evidence); what happens to existing data and configuration (preserved or migrated deliberately, and reset only with authority for the exact data); and the correctness safeguards the old path provided — stable references, authorization, validation, persistence integrity, cleanup — which move into the authoritative path instead of keeping the old one alive.
 
@@ -443,6 +456,7 @@ The skill is self-contained in:
 
 ```text
 skills/legacy-path-retirement/SKILL.md
+skills/legacy-path-retirement/references/retirement.md
 ```
 
 ---
@@ -571,7 +585,7 @@ Builds, then the complete affected E2E profiles
 Local evidence, reported separately from remote acceptance
 ```
 
-Adapt the bundled [local validation contract](skills/local-ci-preflight/assets/LOCAL_VALIDATION.template.md) to the commands you inspected. It ships as `NOT_CONFIGURED`, and an unconfigured or skipped required check is a gap, never a pass. Merge the [project `CLAUDE.md` snippet](skills/local-ci-preflight/assets/claude-md-local-validation.md) only where the global instructions do not already route local validation. When AWS is in scope, the `aws-local-preflight` skill adds Moto-first coverage, fail-closed endpoint isolation so no request reaches real AWS, and an explicit list of what still needs real AWS acceptance.
+Adapt the bundled [local validation contract](skills/local-ci-preflight/assets/LOCAL_VALIDATION.template.md) to the commands you inspected. It ships as `NOT_CONFIGURED`, and an unconfigured or skipped required check is a gap, never a pass. Merge the [project `CLAUDE.md` snippet](skills/local-ci-preflight/assets/claude-md-local-validation.md) into a project that should run the full preflight for every meaningful change, or whose agents lack the playbook's global instructions, which run the existing checks directly for ordinary local edits and apply `local-ci-preflight` for CI work and before a push, pull request, or CI dispatch. When AWS is in scope, the `aws-local-preflight` skill adds Moto-first coverage, fail-closed endpoint isolation so no request reaches real AWS, and an explicit list of what still needs real AWS acceptance.
 
 Local success does not replace remote acceptance. Neither skill grants authority to push, open a pull request, deploy, call AWS or other cloud services, start shared services, dispatch remote CI, or spend.
 
@@ -581,7 +595,7 @@ When a tool mistake keeps recurring, `local-ci-preflight` also owns [project hoo
 
 ## Reference Docs Without Context Soup
 
-Large documents are useful only when routed correctly.
+When the project leaves a term unclear, Claude Code can look it up in the [software development glossary](skills/reference-doc-routing/references/Software_Development_Glossary.md). The glossary is available on demand and stays out of the global `CLAUDE.md`.
 
 The root session should:
 
@@ -636,7 +650,8 @@ skills/reference-doc-routing/references/README.md
 │   └── coding-agent-playbook-claude-code-hero.png
 ├── claude-prompts/
 │   ├── coordinate-active-project-work.md
-│   └── setup-global-claude-support-system.md
+│   ├── setup-global-claude-support-system.md
+│   └── taste-sites.md
 ├── custom-instructions/
 │   └── global-coding-agent-instructions.md
 ├── install/
@@ -662,7 +677,9 @@ skills/reference-doc-routing/references/README.md
     │   └── references/
     │       └── context-contract.md
     ├── legacy-path-retirement/
-    │   └── SKILL.md
+    │   ├── SKILL.md
+    │   └── references/
+    │       └── retirement.md
     ├── local-ci-preflight/
     │   ├── SKILL.md
     │   ├── assets/
@@ -672,6 +689,7 @@ skills/reference-doc-routing/references/README.md
     │   │       ├── block-unscoped-git-add.py
     │   │       └── settings.json
     │   └── references/
+    │       ├── preflight.md
     │       └── project-hooks.md
     ├── multi-role-repo-review/
     │   └── SKILL.md
@@ -729,6 +747,7 @@ skills/reference-doc-routing/references/README.md
     │       ├── engineering-design.md
     │       ├── reference-doc-routing.md
     │       ├── runtime-resources.md
+    │       ├── Software_Development_Glossary.md
     │       └── templates/
     │           ├── api-contracts.md
     │           ├── architecture.md
@@ -738,6 +757,16 @@ skills/reference-doc-routing/references/README.md
     │           ├── repository-CLAUDE.md
     │           ├── security.md
     │           └── testing.md
+    ├── repository-assessment/
+    │   ├── SKILL.md
+    │   ├── references/
+    │   │   ├── audit.md
+    │   │   └── controls.md
+    │   └── scripts/
+    │       ├── bootstrap.py
+    │       ├── controls.py
+    │       ├── imports.cjs
+    │       └── imports.go
     ├── senior-code-review/
     │   └── SKILL.md
     ├── session-cleanup/

@@ -1,6 +1,6 @@
 ---
 name: production-documentation-onboarding
-description: Review and improve documentation for production readiness and developer onboarding, including README accuracy, setup instructions, environment variables, testing, build, deployment, architecture overview, troubleshooting, contribution guidance, known risks, release notes, and handoff documentation. Use when a production pass needs documentation review or when setup, testing, deployment, architecture, or troubleshooting documentation is missing or stale.
+description: Review and improve documentation for production readiness and developer onboarding, including README accuracy, setup instructions, environment variables, testing, build, deployment, architecture overview, troubleshooting, contribution guidance, known risks, release notes, and handoff documentation.
 ---
 
 # Production Documentation Onboarding
@@ -20,6 +20,8 @@ Make the repository easier to run, test, deploy, maintain, and hand off.
 - The task is only code implementation.
 - The user explicitly asks not to change docs.
 - Documentation cannot be grounded in repository files.
+
+Identify the audience and what they need to do. Keep operator diagnostics in the runbook. For a customer update, include confirmed impact, available workarounds, and the next update time if known. Exclude internal debate and unverified causes. Drafting does not authorize publication.
 
 ## Check for
 

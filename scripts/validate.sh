@@ -302,6 +302,11 @@ if CLAUDE_CONFIG_DIR="$(native_path "$HOME1")" bash install/install.sh --full --
 else
   fail "full install failed"; tail -20 "$TMP_HOME/install1.log"
 fi
+if grep -q "^Skill listing: the playbook's [0-9]* skills carry about" "$TMP_HOME/install1.log"; then
+  pass "full install prints the size of the playbook's skill listing"
+else
+  fail "full install did not print the skill-listing size line"
+fi
 for p in CLAUDE.md .coding-agent-playbook-claude-code-managed-files.tsv \
     agents/local-orchestrator.md \
     skills/senior-code-review/SKILL.md \
@@ -346,12 +351,35 @@ if CLAUDE_CONFIG_DIR="$(native_path "$DRY_HOME")" bash install/install.sh --full
     && [[ ! -e "$DRY_HOME" ]] \
     && grep -q '^\[dry-run\] Would install' "$TMP_HOME/dry.log" \
     && grep -q "^\[dry-run\] Would refresh or add each companion's marketplace" "$TMP_HOME/dry.log" \
+    && grep -q '^\[dry-run\] pstack@cursor-plugins is optional' "$TMP_HOME/dry.log" \
+    && ! grep "^\[dry-run\] Would refresh" "$TMP_HOME/dry.log" | grep -q 'pstack@cursor-plugins' \
+    && grep -q "^Skill listing: the playbook's" "$TMP_HOME/dry.log" \
     && grep -q 'Dry run complete. No files were changed.' "$TMP_HOME/dry.log" \
     && ! grep -qE '^(Installing|Writing|Backing up|Retiring)' "$TMP_HOME/dry.log"; then
   pass "dry run exits 0, creates no files, and uses non-mutating wording"
 else
   fail "dry run created files, mutated wording, or exited non-zero"; tail -10 "$TMP_HOME/dry.log"
 fi
+if CLAUDE_CONFIG_DIR="$(native_path "$DRY_HOME")" bash install/install.sh --full --dry-run --with-pstack > "$TMP_HOME/dry-pstack.log" 2>&1 \
+    && [[ ! -e "$DRY_HOME" ]] \
+    && grep "^\[dry-run\] Would refresh" "$TMP_HOME/dry-pstack.log" | grep -q 'humanizer@humanizer, pstack@cursor-plugins'; then
+  pass "a dry run with --with-pstack lists pstack among the companions it would install or update"
+else
+  fail "a dry run with --with-pstack did not list pstack"; tail -10 "$TMP_HOME/dry-pstack.log"
+fi
+
+echo "== invalid pstack arguments exit 2 before anything is written =="
+for args in "--full --with-pstack --skip-companions" "--full --with-pstack --without-pstack"; do
+  BAD_HOME="$TMP_HOME/bad-args"
+  # shellcheck disable=SC2086
+  CLAUDE_CONFIG_DIR="$(native_path "$BAD_HOME")" bash install/install.sh $args > "$TMP_HOME/bad-args.log" 2>&1
+  bad_status=$?
+  if (( bad_status == 2 )) && [[ ! -e "$BAD_HOME" ]]; then
+    pass "'$args' exits 2 and creates nothing"
+  else
+    fail "'$args' exited $bad_status or wrote into the home"; tail -5 "$TMP_HOME/bad-args.log"
+  fi
+done
 
 echo "== instruction body survives a re-install (backslash canary) =="
 # A body containing backslashes once got corrupted on the replace path. Guard it.
@@ -373,7 +401,7 @@ echo "== existing content outside the markers is preserved and backed up =="
 HOME3="$TMP_HOME/home3"
 mkdir -p "$HOME3"
 printf '# My own notes\n\nKeep me.\n' > "$HOME3/CLAUDE.md"
-CLAUDE_CONFIG_DIR="$(native_path "$HOME3")" bash install/install.sh --support-only > "$TMP_HOME/install3.log" 2>&1
+CLAUDE_CONFIG_DIR="$(native_path "$HOME3")" bash install/install.sh --support-only --skip-companions > "$TMP_HOME/install3.log" 2>&1
 if head -1 "$HOME3/CLAUDE.md" | grep -q '^# My own notes$' \
     && grep -q '^# Global Reference Documents and Subagent Support$' "$HOME3/CLAUDE.md" \
     && [[ -n "$(find "$HOME3/.coding-agent-playbook-backups" -name CLAUDE.md 2>/dev/null)" ]]; then
@@ -435,11 +463,13 @@ cat > "$TMP_HOME/companions-state.json" <<'JSON'
     {"id": "intuitive-software-design@synced", "version": "1.0.0", "scope": "synced", "enabled": true, "installPath": "synced"},
     {"id": "impeccable@impeccable", "version": "1.0.0", "scope": "user", "enabled": true, "installPath": "cache"},
     {"id": "taste-skill@another-catalog", "version": "1.0.0", "scope": "project", "enabled": true, "installPath": "cache"},
-    {"id": "humanizer@humanizer", "version": "1.0.0", "scope": "project", "enabled": true, "installPath": "cache"}
+    {"id": "humanizer@humanizer", "version": "1.0.0", "scope": "project", "enabled": true, "installPath": "cache"},
+    {"id": "pstack@cursor-plugins", "version": "1.0.0", "scope": "user", "enabled": true, "installPath": "cache"}
   ],
   "marketplaces": [
     {"name": "impeccable", "source": "github", "repo": "pbakaus/impeccable"},
-    {"name": "humanizer", "source": "git", "url": "ssh://git@github.com/blader/humanizer.git"}
+    {"name": "humanizer", "source": "git", "url": "ssh://git@github.com/blader/humanizer.git"},
+    {"name": "cursor-plugins", "source": "github", "repo": "cursor/plugins"}
   ]
 }
 JSON
@@ -451,7 +481,9 @@ printf '%s\n' \
   'plugin marketplace add Leonxlnx/taste-skill' \
   'plugin install taste-skill@taste-skill --scope user' \
   'plugin marketplace update humanizer' \
-  'plugin install humanizer@humanizer --scope user' > "$TMP_HOME/companions-expected.log"
+  'plugin install humanizer@humanizer --scope user' \
+  'plugin marketplace update cursor-plugins' \
+  'plugin update pstack@cursor-plugins --scope user' > "$TMP_HOME/companions-expected.log"
 PLAYBOOK_STUB_LOG="$(native_path "$TMP_HOME/companions-calls.log")" \
   PLAYBOOK_STUB_STATE="$(native_path "$TMP_HOME/companions-state.json")" \
   CLAUDE_CONFIG_DIR="$(native_path "$COMP_HOME")" bash install/install.sh --full > "$TMP_HOME/companions.log" 2>&1
@@ -460,9 +492,9 @@ if (( companions_status == 0 )) \
     && diff -q "$TMP_HOME/companions-expected.log" "$TMP_HOME/companions-calls.log" >/dev/null 2>&1 \
     && grep -q 'The companion plugins are not part of this playbook.' "$TMP_HOME/companions.log" \
     && grep -q 'Skipping intuitive-software-design@arcanedge-plugins: intuitive-software-design is synced from claude.ai' "$TMP_HOME/companions.log" \
-    && grep -q 'Companion plugins: 2 installed, 1 updated or already current, 1 skipped, 0 failed.' "$TMP_HOME/companions.log" \
+    && grep -q 'Companion plugins: 2 installed, 2 updated or already current, 1 skipped, 0 failed.' "$TMP_HOME/companions.log" \
     && grep -q 'is a standalone copy of humanizer' "$TMP_HOME/companions.log"; then
-  pass "full install refreshes or adds each marketplace, installs or updates at user scope, leaves a synced-only companion alone, and flags a standalone copy"
+  pass "full install refreshes or adds each marketplace, installs or updates at user scope, keeps an enabled pstack updated without --with-pstack, leaves a synced-only companion alone, and flags a standalone copy"
 else
   fail "companion step ran the wrong commands or reported the wrong outcome (exit $companions_status)"
   diff "$TMP_HOME/companions-expected.log" "$TMP_HOME/companions-calls.log" 2>&1 | head -20
@@ -477,7 +509,8 @@ FAIL_HOME="$TMP_HOME/companions-fail"
 cat > "$TMP_HOME/companions-fail-state.json" <<'JSON'
 {
   "plugins": [
-    {"id": "impeccable@another-catalog", "version": "1.0.0", "scope": "user", "enabled": true, "installPath": "cache"}
+    {"id": "impeccable@another-catalog", "version": "1.0.0", "scope": "user", "enabled": true, "installPath": "cache"},
+    {"id": "pstack@pstack-local", "version": "0.2.0", "scope": "user", "enabled": true, "installPath": "cache"}
   ],
   "marketplaces": [
     {"name": "arcanedge-plugins", "source": "directory", "path": "/local/fork"},
@@ -494,13 +527,14 @@ printf '%s\n' \
   'plugin install humanizer@humanizer --scope user' > "$TMP_HOME/companions-fail-expected.log"
 PLAYBOOK_STUB_LOG="$(native_path "$TMP_HOME/companions-fail-calls.log")" \
   PLAYBOOK_STUB_STATE="$(native_path "$TMP_HOME/companions-fail-state.json")" \
-  CLAUDE_CONFIG_DIR="$(native_path "$FAIL_HOME")" bash install/install.sh --full > "$TMP_HOME/companions-fail.log" 2>&1
+  CLAUDE_CONFIG_DIR="$(native_path "$FAIL_HOME")" bash install/install.sh --full --with-pstack > "$TMP_HOME/companions-fail.log" 2>&1
 companions_fail_status=$?
 if (( companions_fail_status == 3 )) \
     && diff -q "$TMP_HOME/companions-fail-expected.log" "$TMP_HOME/companions-fail-calls.log" >/dev/null 2>&1 \
     && grep -q 'the arcanedge-plugins marketplace is configured from another source' "$TMP_HOME/companions-fail.log" \
     && grep -q 'impeccable is already installed as impeccable@another-catalog' "$TMP_HOME/companions-fail.log" \
-    && grep -q 'Companion plugins: 1 installed, 0 updated or already current, 2 skipped, 1 failed.' "$TMP_HOME/companions-fail.log" \
+    && grep -q 'Skipping pstack@cursor-plugins: pstack is already installed as pstack@pstack-local' "$TMP_HOME/companions-fail.log" \
+    && grep -q 'Companion plugins: 1 installed, 0 updated or already current, 3 skipped, 1 failed.' "$TMP_HOME/companions-fail.log" \
     && grep -q 'The playbook files are installed and verified, but 1 companion plugin step(s) failed' "$TMP_HOME/companions-fail.log" \
     && grep -q '^<!-- coding-agent-playbook-claude-code:start -->$' "$FAIL_HOME/CLAUDE.md"; then
   pass "a failed companion step exits 3 after the playbook installs, other companions still run, and foreign sources are left alone"
@@ -508,6 +542,92 @@ else
   fail "companion failure handling is wrong (exit $companions_fail_status)"
   diff "$TMP_HOME/companions-fail-expected.log" "$TMP_HOME/companions-fail-calls.log" 2>&1 | head -20
   tail -20 "$TMP_HOME/companions-fail.log"
+fi
+
+echo "== support-only mode runs the companion step, and --with-pstack installs pstack from its publisher =="
+OPT_HOME="$TMP_HOME/companions-pstack"
+cat > "$TMP_HOME/companions-pstack-state.json" <<'JSON'
+{
+  "plugins": [
+    {"id": "intuitive-software-design@synced", "version": "1.0.0", "scope": "synced", "enabled": true, "installPath": "synced"},
+    {"id": "impeccable@synced", "version": "1.0.0", "scope": "synced", "enabled": true, "installPath": "synced"},
+    {"id": "taste-skill@synced", "version": "1.0.0", "scope": "synced", "enabled": true, "installPath": "synced"},
+    {"id": "humanizer@synced", "version": "1.0.0", "scope": "synced", "enabled": true, "installPath": "synced"}
+  ],
+  "marketplaces": []
+}
+JSON
+printf '%s\n' \
+  'plugin list --json' \
+  'plugin marketplace list --json' \
+  'plugin marketplace add cursor/plugins' \
+  'plugin install pstack@cursor-plugins --scope user' > "$TMP_HOME/companions-pstack-expected.log"
+PLAYBOOK_STUB_LOG="$(native_path "$TMP_HOME/companions-pstack-calls.log")" \
+  PLAYBOOK_STUB_STATE="$(native_path "$TMP_HOME/companions-pstack-state.json")" \
+  CLAUDE_CONFIG_DIR="$(native_path "$OPT_HOME")" bash install/install.sh --support-only --with-pstack > "$TMP_HOME/companions-pstack.log" 2>&1
+pstack_status=$?
+if (( pstack_status == 0 )) \
+    && diff -q "$TMP_HOME/companions-pstack-expected.log" "$TMP_HOME/companions-pstack-calls.log" >/dev/null 2>&1 \
+    && grep -q '^# Global Reference Documents and Subagent Support$' "$OPT_HOME/CLAUDE.md" \
+    && grep -q 'Companion plugins: 1 installed, 0 updated or already current, 4 skipped, 0 failed.' "$TMP_HOME/companions-pstack.log"; then
+  pass "support-only mode runs the companion step, and --with-pstack adds the publisher's marketplace and installs pstack at user scope"
+else
+  fail "the opt-in pstack install or the support-only companion step is wrong (exit $pstack_status)"
+  diff "$TMP_HOME/companions-pstack-expected.log" "$TMP_HOME/companions-pstack-calls.log" 2>&1 | head -20
+  tail -20 "$TMP_HOME/companions-pstack.log"
+fi
+
+echo "== a disabled pstack is left alone without --with-pstack =="
+OFF_HOME="$TMP_HOME/companions-pstack-off"
+cat > "$TMP_HOME/companions-pstack-off-state.json" <<'JSON'
+{
+  "plugins": [
+    {"id": "intuitive-software-design@synced", "version": "1.0.0", "scope": "synced", "enabled": true, "installPath": "synced"},
+    {"id": "impeccable@synced", "version": "1.0.0", "scope": "synced", "enabled": true, "installPath": "synced"},
+    {"id": "taste-skill@synced", "version": "1.0.0", "scope": "synced", "enabled": true, "installPath": "synced"},
+    {"id": "humanizer@synced", "version": "1.0.0", "scope": "synced", "enabled": true, "installPath": "synced"},
+    {"id": "pstack@cursor-plugins", "version": "1.0.0", "scope": "user", "enabled": false, "installPath": "cache"}
+  ],
+  "marketplaces": [
+    {"name": "cursor-plugins", "source": "github", "repo": "cursor/plugins"}
+  ]
+}
+JSON
+printf '%s\n' \
+  'plugin list --json' \
+  'plugin marketplace list --json' > "$TMP_HOME/companions-pstack-off-expected.log"
+PLAYBOOK_STUB_LOG="$(native_path "$TMP_HOME/companions-pstack-off-calls.log")" \
+  PLAYBOOK_STUB_STATE="$(native_path "$TMP_HOME/companions-pstack-off-state.json")" \
+  CLAUDE_CONFIG_DIR="$(native_path "$OFF_HOME")" bash install/install.sh --full > "$TMP_HOME/companions-pstack-off.log" 2>&1
+pstack_off_status=$?
+if (( pstack_off_status == 0 )) \
+    && diff -q "$TMP_HOME/companions-pstack-off-expected.log" "$TMP_HOME/companions-pstack-off-calls.log" >/dev/null 2>&1 \
+    && grep -q 'pstack@cursor-plugins is installed but disabled, so it is left alone.' "$TMP_HOME/companions-pstack-off.log" \
+    && grep -q 'Companion plugins: 0 installed, 0 updated or already current, 4 skipped, 0 failed.' "$TMP_HOME/companions-pstack-off.log"; then
+  pass "a disabled pstack is neither updated nor counted without --with-pstack"
+else
+  fail "a disabled pstack was touched or miscounted (exit $pstack_off_status)"
+  diff "$TMP_HOME/companions-pstack-off-expected.log" "$TMP_HOME/companions-pstack-off-calls.log" 2>&1 | head -20
+  tail -20 "$TMP_HOME/companions-pstack-off.log"
+fi
+
+echo "== --without-pstack leaves an enabled pstack alone =="
+HOLD_HOME="$TMP_HOME/companions-pstack-hold"
+sed 's/"enabled": false/"enabled": true/' "$TMP_HOME/companions-pstack-off-state.json" > "$TMP_HOME/companions-pstack-hold-state.json"
+PLAYBOOK_STUB_LOG="$(native_path "$TMP_HOME/companions-pstack-hold-calls.log")" \
+  PLAYBOOK_STUB_STATE="$(native_path "$TMP_HOME/companions-pstack-hold-state.json")" \
+  CLAUDE_CONFIG_DIR="$(native_path "$HOLD_HOME")" bash install/install.sh --full --without-pstack > "$TMP_HOME/companions-pstack-hold.log" 2>&1
+pstack_hold_status=$?
+if (( pstack_hold_status == 0 )) \
+    && grep -q '"enabled": true, "installPath": "cache"' "$TMP_HOME/companions-pstack-hold-state.json" \
+    && diff -q "$TMP_HOME/companions-pstack-off-expected.log" "$TMP_HOME/companions-pstack-hold-calls.log" >/dev/null 2>&1 \
+    && grep -q 'Leaving pstack@cursor-plugins alone (--without-pstack).' "$TMP_HOME/companions-pstack-hold.log" \
+    && grep -q 'Companion plugins: 0 installed, 0 updated or already current, 4 skipped, 0 failed.' "$TMP_HOME/companions-pstack-hold.log"; then
+  pass "--without-pstack neither updates nor counts an enabled pstack"
+else
+  fail "--without-pstack touched or miscounted an enabled pstack (exit $pstack_hold_status)"
+  diff "$TMP_HOME/companions-pstack-off-expected.log" "$TMP_HOME/companions-pstack-hold-calls.log" 2>&1 | head -20
+  tail -20 "$TMP_HOME/companions-pstack-hold.log"
 fi
 
 echo "== a missing Claude Code CLI is reported with exit code 3 =="
@@ -579,8 +699,8 @@ if command -v pwsh >/dev/null 2>&1; then
       CLAUDE_CONFIG_DIR="$(native_path "$sh_home")" bash install/install.sh --full --skip-companions >/dev/null 2>&1
       CLAUDE_CONFIG_DIR="$(native_path "$ps_home")" pwsh -NoProfile -File install/install.ps1 -Full -SkipCompanions >/dev/null 2>&1
     else
-      CLAUDE_CONFIG_DIR="$(native_path "$sh_home")" bash install/install.sh --support-only >/dev/null 2>&1
-      CLAUDE_CONFIG_DIR="$(native_path "$ps_home")" pwsh -NoProfile -File install/install.ps1 -SupportOnly >/dev/null 2>&1
+      CLAUDE_CONFIG_DIR="$(native_path "$sh_home")" bash install/install.sh --support-only --skip-companions >/dev/null 2>&1
+      CLAUDE_CONFIG_DIR="$(native_path "$ps_home")" pwsh -NoProfile -File install/install.ps1 -SupportOnly -SkipCompanions >/dev/null 2>&1
     fi
     if diff -r "$sh_home" "$ps_home" >/dev/null 2>&1; then
       pass "launchers produce byte-identical homes ($mode mode)"
@@ -594,8 +714,8 @@ else
 fi
 
 echo "== no installer run called the Claude Code CLI outside a scenario =="
-# Runs that pass --skip-companions, dry runs, support-only runs, and runs that
-# fail before the companion step must not call claude at all.
+# Runs that pass --skip-companions, dry runs, runs with invalid arguments, and
+# runs that fail before the companion step must not call claude at all.
 if [[ -s "$TRAP_LOG" ]]; then
   fail "an installer run called claude outside a companion scenario:"; head -5 "$TRAP_LOG"
 else

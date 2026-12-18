@@ -1,6 +1,6 @@
 ---
 name: production-ux-accessibility
-description: Review frontend production readiness, user experience, accessibility, responsive behavior, forms, validation, loading states, empty states, error messages, keyboard navigation, screen reader basics, focus management, color contrast, browser compatibility, broken links, and critical user-flow usability. Use when a production pass needs UX or accessibility review of frontend screens, forms, navigation, or critical user journeys.
+description: Review frontend production readiness, user experience, accessibility, responsive behavior, forms, validation, loading states, empty states, error messages, keyboard navigation, screen reader basics, focus management, color contrast, browser compatibility, broken links, and critical user-flow usability.
 ---
 
 # Production UX Accessibility

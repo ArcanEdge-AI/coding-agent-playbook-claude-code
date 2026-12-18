@@ -1,6 +1,6 @@
 ---
 name: worktree-lifecycle
-description: Use when Git worktree isolation is being proposed for a Claude Code task, when parallel writers might need filesystem isolation, when a task already owns an auxiliary checkout, or when a task-created worktree must be integrated, preserved, or removed before finishing. Keeps worktree use finite, root-owned, and reconciled inside the task.
+description: Manage Git worktrees created or used during a Claude Code task. Use when an agent proposes an isolated checkout, parallel writers may need filesystem isolation, a task already owns auxiliary worktrees, or the root must integrate, preserve, or remove task-created worktrees before completion.
 ---
 
 # Worktree Lifecycle
