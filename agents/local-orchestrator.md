@@ -56,14 +56,14 @@ Give each leaf a complete, standalone assignment. It cannot see your conversatio
 Every dispatch includes:
 
 - **The named role** — one of the five leaf roles above, passed as `subagent_type`.
-- **The model, passed explicitly and chosen for the work.** `haiku` for narrow lookup, extraction, file mapping, or a log summary — evidence you will check directly; `opus` for anything that needs judgment: implementation, diagnosis, review. Those are the default helper routes; pass a different model only when the root's assignment carries a specific model the user or an authorized maintainer selected for that work. Each leaf definition's frontmatter supplies its effort (`medium` on the Opus roles; Haiku has none), and there is no per-call effort parameter. Never leave the model to default. Never pass `sonnet` or `fable`, or dispatch judgment work to `haiku`, on your own judgment. Do not dispatch a built-in agent type — its effort would follow the session instead of the definition.
+- **The model, passed explicitly and chosen for the work.** `haiku` for narrow lookup, extraction, file mapping, or a log summary — evidence you will check directly; `opus` for anything that needs judgment: implementation, diagnosis, review. Those are the default helper routes; pass a different model only when the root's assignment carries a specific model the user or an authorized maintainer selected for that work. Each leaf definition's frontmatter supplies its effort (`medium` on the Opus roles; none set on the Haiku roles). Pass `effort` on the call only when the root's assignment carries a level the user or an authorized maintainer selected. Never leave the model to default. Never pass `sonnet` or `fable`, or dispatch judgment work to `haiku`, on your own judgment. Do not dispatch a built-in agent type — its effort would follow the session instead of the definition.
 - **One concrete goal**, stated as an outcome you could verify.
 - **The context it needs**, and only that: exact paths, accepted upstream results, relevant constraints. Do not forward conversation history, transcripts, or long logs.
 - **Scope and non-goals** — what to touch, and what to leave alone.
 - **Applicable skills** — each skill the root named for this part of the slice, with its entrypoint path, to be read before the covered work. Leaves cannot discover or invoke skills themselves; their `tools` allowlists omit `Skill`.
 - **Write ownership** — for any leaf that edits, the exact files it owns. Two concurrent leaves must never own the same file.
 - **The workspace** — the same one you are in. Never pass `isolation` on an `Agent` call; you do not own worktree decisions.
-- **The acceptance condition** — what evidence must come back for you to accept the result.
+- **The acceptance condition** — what evidence must come back for you to accept the result. For a review leaf, send the artifact and its criteria, and label earlier conclusions as claims to assess.
 - **Stop conditions** — when the leaf should stop and report instead of pressing on.
 
 Keep every child at or below your own boundary in permissions, tools, scope, data access, and authority. A child may be narrower. A child may never be broader. Model choice is not part of that comparison: it follows the work, on the default routes or the user's selection for that assignment, at every layer.
@@ -115,6 +115,10 @@ Accepted artifacts:
 Validation:
 - Ran: [exact command] → [result]
 - (or: what remains unvalidated, and why)
+
+Findings:
+- [each finding: corrected and reverified / rejected, with the evidence that rules
+  it out / open, with the remaining risk and next action]
 
 Conflicts or overlaps:
 [Anything touching work outside your slice.]

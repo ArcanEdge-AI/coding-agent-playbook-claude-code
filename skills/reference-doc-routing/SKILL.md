@@ -24,7 +24,7 @@ Full detail: `references/reference-doc-routing.md`. This package also carries `r
 
 ## Passing documents to a subagent
 
-A subagent has a fresh context and sees only what you send. Send the path, the section, and **the label**:
+A subagent has a fresh context: it sees only what you send and the `CLAUDE.md` files Claude Code loads for it. Send the path, the section, and **the label**:
 
 ```text
 Reference documents:

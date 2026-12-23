@@ -4,13 +4,13 @@ The playbook's original material, including every bundled skill package, is MIT-
 
 ## Companion skills and plugins
 
-Checked on 2026-11-03 against each project's published Claude Code marketplace manifest and the claude.ai plugin catalog. The marketplace manifests were checked again on 2026-12-04. pstack's marketplace manifest was checked on 2026-12-18.
+Checked on 2026-11-03 against each project's published Claude Code marketplace manifest and the claude.ai plugin catalog. All five marketplace manifests, pstack's included, were checked again on 2026-12-23.
 
 | Companion | Credit | License | Official Claude distribution |
 | --- | --- | --- | --- |
 | Intuitive Software Design — design and evaluation skills | ArcanEdge AI | Apache-2.0 | The Claude Code marketplace `arcanedge-plugins` in [ArcanEdge-AI/intuitive-software-design](https://github.com/ArcanEdge-AI/intuitive-software-design), plugin `intuitive-software-design`; also listed in the Anthropic Directory. |
 | Impeccable — frontend design, critique, and audit | Paul Bakaus | Apache-2.0 | The Claude Code marketplace `impeccable` in [pbakaus/impeccable](https://github.com/pbakaus/impeccable), plugin `impeccable`. Documentation: [impeccable.style](https://impeccable.style). |
-| Taste — art direction for websites and app screens | Leonxlnx | MIT | The Claude Code marketplace `taste-skill` in [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill), plugin `taste-skill`, which provides the `design-taste-frontend` skill. Documentation: [tasteskill.dev](https://tasteskill.dev). |
+| Taste — art direction for websites and app screens | Leonxlnx | MIT | The Claude Code marketplace `taste-skill` in [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill), plugin `taste-skill`, which provides the `design-taste-frontend` and `taste-copywriting` skills. Documentation: [tasteskill.dev](https://tasteskill.dev). |
 | Humanizer — editing AI-sounding prose | Siqi Chen (blader) | MIT | The Claude Code marketplace `humanizer` in [blader/humanizer](https://github.com/blader/humanizer), plugin `humanizer`; also listed in the Anthropic Directory. |
 | pstack — optional engineering workflow skills | Lauren Tan | MIT | The Claude Code marketplace `cursor-plugins` in [cursor/plugins](https://github.com/cursor/plugins), plugin `pstack`. Installed only on request (`--with-pstack`). |
 

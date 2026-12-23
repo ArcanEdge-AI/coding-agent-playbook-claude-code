@@ -29,7 +29,7 @@ Development is iterative. The final codebase should keep the required implementa
 - 15. Check repository hygiene and runtime resources
 - 16. Do a final next-developer review
 - 17. Final scope check
-- The completion report
+- Reporting the result
 
 ## Governing principles
 
@@ -215,9 +215,8 @@ Simplify when the improvement is obvious, low-risk, verifiable, and within the s
 **Readability**
 
 - Control flow and intent are explicit, not hidden in compact expressions or indirection.
-- Complex behavior is explained where the explanation is genuinely useful.
-- Comments explain intent or non-obvious constraints rather than restating code.
-- No comment justifies speculative compatibility with hypothetical users or future requirements.
+- New comments are limited to required ones and essential constraints the code cannot express.
+- No comment excuses unfinished work, a known defect, or speculative compatibility. Fix the code within scope, or record the follow-up outside the code.
 
 **Duplication**
 
@@ -293,7 +292,8 @@ Check:
 - validation messages
 - navigation, including back and forward behavior where relevant
 - responsive behavior
-- keyboard interaction, focus behavior, labels, and basic accessibility
+- keyboard interaction, visible focus, focus order, focus restoration after a dialog closes, labels, and basic accessibility
+- changed motion, played back from start to finish, with reduced motion on as well
 - accidental duplicate controls and inconsistent terminology
 - stale UI after mutations, and confusing intermediate states
 - obsolete controls or flows left over from an abandoned implementation
@@ -354,7 +354,7 @@ Review the documentation the implementation directly affects:
 - README and setup instructions
 - environment variables and configuration instructions
 - API documentation and examples
-- comments and architecture notes
+- required comments and architecture notes
 - user-facing copy and developer documentation
 
 Update documentation the completed implementation made inaccurate, and delete obsolete work-delta documentation where appropriate. Do not create documentation for its own sake, and do not document abandoned branch behavior as though it were still supported. Do document real compatibility requirements or constraints that the next person could not easily infer.
@@ -373,7 +373,7 @@ For each marker the work delta introduced or affected:
 
 - resolve it if it should have been part of the completed work
 - remove it if it is obsolete
-- leave it only if it represents legitimate deferred work
+- for legitimate deferred work, record it outside the code and remove the marker, unless the project requires markers
 
 Do not use a TODO as a substitute for completing required behavior, and do not leave speculative compatibility TODOs for hypothetical future consumers.
 
@@ -429,14 +429,6 @@ Before making any additional cleanup change, ask:
 
 If not, leave it alone and record the unrelated baseline issue separately. Cleanup is not permission for broad refactoring.
 
-## The completion report
+## Reporting the result
 
-Report in the exact five-section shape the skill's `SKILL.md` defines. What belongs in each section:
-
-- **Cleaned Up** — the meaningful cleanup performed, not every keystroke.
-- **Validation** — each check actually run, and its outcome. A check that could not run is listed with the reason, never as a pass.
-- **Problems Found** — defects, incomplete work, accidental technical debt, abandoned approaches, speculative compatibility paths, and unnecessary complexity discovered.
-- **Remaining Issues** — work-delta-introduced issues, pre-existing issues, and optional future improvements, kept separate, each with the reason it was left unresolved.
-- **Final State** — exactly one of `complete and clean`, `complete with documented remaining issues`, or `not yet safe to consider complete`.
-
-Do not claim success when validation was not actually performed. Do not claim `complete and clean` when the integration baseline, the ownership of material changes, or material changed behavior remains unresolved.
+Follow the **Report** section of the skill's `SKILL.md`. List a check that could not run with its reason, never as a pass, and claim a final state only when that section's conditions hold.

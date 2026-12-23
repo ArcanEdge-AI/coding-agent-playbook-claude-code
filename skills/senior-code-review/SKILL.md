@@ -9,7 +9,7 @@ Run this before you tell the user the work is done. You are looking for the thin
 
 Review the diff you are about to hand over, not the diff you intended to write. Read it with `git diff` and go through it as a reviewer who did not write it.
 
-When a finding is disputed, check it against the requirement, and reproduce it when that is feasible. Retain, revise, or withdraw each disputed finding on the evidence, and state any uncertainty that remains.
+Before you report a material finding, look for the strongest evidence against it: the governing requirement, the path that actually executes, and any safeguard that already prevents the failure. Reproduce the failure when that is feasible. Keep demonstrated defects separate from plausible risks. When a finding is disputed, run the same check again. Retain, narrow, or withdraw the finding on the evidence, and state any uncertainty that remains.
 
 ## What to look for
 
@@ -21,15 +21,15 @@ When a finding is disputed, check it against the requirement, and reproduce it w
 
 **Test gaps and test excess** — the specific E2E case that would have caught the bug, not "add more tests"; and on the other side, redundant tests, fixtures, or mocks, tests that pin implementation details, and tests that only preserve an abandoned partial fix instead of the intended final behavior. Before recommending any test code, including a temporary harness, ask which specific wrong outcome the existing checks and direct observation would miss, and weigh the effort to write, debug, and maintain the check. Flag redundant work and consequential gaps as separate findings. A sufficient existing check can justify zero new tests. A finding is any of these: a new case with no credible wrong result the remaining checks would miss; a lasting focused test outside an explicit repository exception for a named rule that is impractical to cover at a supported entry point; an optional harness retried after one evidence-based setup correction already failed; a production change made solely to satisfy a mock; a task-created diagnostic test, or the support code only it used, left behind, or removed before passing coverage carries its required assertions. Prefer an existing E2E flow, investigate a failure against the supported contract, and preserve user-owned tests. Build, lint, type checking, and static validation remain valid evidence for what they check. Consolidation keeps every still-required assertion and repository gate, and deleting a failing test never resolves its failure.
 
-**Code comments** — classify each comment the diff adds, removes, or affects by its purpose:
+**Code comments** — the default is no new comment. Classify each comment the diff adds, removes, or affects, and leave the rest of the file's comments alone:
 
-- **Redundant**: remove a comment that repeats clear code.
+- **Required**: keep legal notices, tool directives, required public API documentation, and comments that the project or the user requires.
+- **Essential constraint**: keep a brief statement of a constraint that names, structure, types, and contracts cannot express, such as a limit in an external system. Record a significant architectural decision in the project's decision docs.
+- **Redundant**: remove a comment that repeats the code, narrates its steps, or explains a poor name. Fix the name.
 - **Stale**: verify the current behavior, then correct or remove the comment.
-- **Shortcut**: inspect the compromise behind it. Fix it within scope, or record its impact and a concrete follow-up before you remove the comment.
-- **Rationale**: keep a concise explanation of a constraint a future edit could break, such as a compatibility workaround or an invariant. Record a significant architectural decision in the project's decision docs, and leave a one-line pointer beside the code that states the constraint.
-- **Required**: keep tool directives, required public documentation, and license notices.
+- **Excuse**: a comment that justifies unfinished work, a known defect, avoidable complexity, or speculative compatibility points at a problem in the code. Fix the problem within scope, or record its impact and a concrete follow-up outside the code, before you remove the comment.
 
-When a comment's purpose is unclear, check the surrounding code, tests, or history before removing it. When a new temporary workaround must ship, reuse an existing issue or open one in the project's tracker when you are authorized to. Record the affected behavior, why the workaround is needed, the intended fix, and the condition for removing it, and link the issue in the change summary and beside the code when a future editor needs it. When filing is unavailable or unauthorized, put a ready-to-file issue in the handoff.
+When a comment's purpose is unclear, check the surrounding code, tests, or history before removing it. When a new temporary workaround must ship, reuse an existing issue or open one in the project's tracker when you are authorized to. Record the affected behavior, why the workaround is needed, the intended fix, and the condition for removing it, and link the issue in the change summary. When filing is unavailable or unauthorized, put a ready-to-file issue in the handoff.
 
 **Scope creep** — changes with no traceable link to the request, unrelated refactors, formatting churn, edits to generated, vendored, compiled, or package-owned files.
 
@@ -39,11 +39,11 @@ When a comment's purpose is unclear, check the surrounding code, tests, or histo
 
 **Performance** — new work in a hot loop, N+1 access, unbounded growth, a synchronous call on a latency path.
 
-**Accessibility** — semantics, labels, focus management, contrast, keyboard reachability, for UI changes.
+**Accessibility and interaction** — for UI changes: semantics, labels, contrast, keyboard reachability, visible focus, focus order, and where focus goes when a dialog closes or a view changes. When correctness depends on timing or motion, look for evidence of the whole sequence. Stills of the start and end do not show what happens between them.
 
 **Maintainability and design** — naming that hides intent; new code that duplicates a component, dialog, hook, validator, or utility the project already had and the change could have reused or extended; an abstraction, layer, dependency, or piece of state that no concrete current requirement justifies; a substantial replacement of a working flow without evidence of a significant benefit over improving it once migration, verification, and maintenance costs are counted; speculative configurability; a duplicated source of truth or hidden coupling; a symptom patch where a root-cause fix at the correct boundary was in scope; a change that would ripple through unrelated components on a small requirement change; a pattern that fights the surrounding code.
 
-**Completeness** — the integration and verification the change needed: an unconverted caller, a missed call site, a check that was required but never run. A smaller diff that leaves these behind is unfinished, not simpler, and a passing check for a partial fix or a mocked integration does not establish that the affected flow works.
+**Completeness** — the integration and verification the change needed: an unconverted caller, a missed call site, a check that was required but never run. A smaller diff that leaves these behind is unfinished, not simpler, and a passing check for a partial fix or a mocked integration does not establish that the affected flow works. Neither does a success response on its own: where a duplicate or partial write is a credible risk, look for evidence of the resulting state.
 
 **Legacy paths and data** — a compatibility path or fallback kept without a demonstrated dependency or explicit retention requirement, or removed while a consumer is still unresolved; a support commitment invented for a hypothetical user, an old test account, a fixture, or an intermediate development version; code retirement that discards useful data or configuration without authority, or drops a correctness safeguard the old path provided.
 
@@ -63,7 +63,13 @@ When a comment's purpose is unclear, check the surrounding code, tests, or histo
 Would I approve this in review, from someone else?
 ```
 
-If not, keep the assessment itself read-only: report each risk with its proposed fix. When you are authorized to change the work, correct the in-scope issues and rerun the affected checks. Mark a finding fixed only with verification evidence, and explain each deferred or blocked item and the residual risk. Do not hand over a change whose problems you can already name.
+If not, keep the assessment itself read-only: report each risk with its proposed fix. When you are authorized to change the work, account for every material finding:
+
+- **Confirmed**: correct it within scope, verify that the original failure is gone, and rerun the affected checks. The finding stays open until that evidence exists.
+- **Rejected**: name the requirement, safeguard, or evidence that rules it out.
+- **Deferred or blocked**: state the remaining risk and the next action.
+
+Before you recommend approval, confirm that any required independent review still covers the corrected result. When a correction invalidates the evidence behind that review, have the affected part reviewed again. Do not hand over a change whose problems you can already name.
 
 ## Validation honesty
 

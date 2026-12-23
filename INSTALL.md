@@ -102,6 +102,7 @@ $CLAUDE_HOME/
         LOCAL_VALIDATION.aws.template.md
       references/
         moto-boundaries.md
+    model-upgrade-review/
     multi-role-repo-review/
     repository-assessment/
     technical-debt-auditor/
@@ -258,13 +259,13 @@ Both install modes ship the [project hook procedure](skills/local-ci-preflight/r
 
 ## Companion Plugins
 
-The full setup includes four companion plugins and an optional fifth, pstack, but this repository does not bundle them, so each one is downloaded separately from its official Claude distribution. That way each keeps its own license, notices, and updates. Always take a companion's latest version: install its current release, then update it on every playbook install or update. An install in either mode does both for you, as [What a full install does](#what-a-full-install-does) describes; the commands after that section are for runs with `--skip-companions` and machines without the `claude` CLI on `PATH`. Never pin a version, and never keep a copied older release. Each project's marketplace manifest was checked on 2026-12-04, and pstack's on 2026-12-18, and the Anthropic Directory listings on 2026-11-03; each project's own listing is the source of truth. [THIRD_PARTY.md](THIRD_PARTY.md) credits each one.
+The full setup includes four companion plugins and an optional fifth, pstack, but this repository does not bundle them, so each one is downloaded separately from its official Claude distribution. That way each keeps its own license, notices, and updates. Always take a companion's latest version: install its current release, then update it on every playbook install or update. An install in either mode does both for you, as [What a full install does](#what-a-full-install-does) describes; the commands after that section are for runs with `--skip-companions` and machines without the `claude` CLI on `PATH`. Never pin a version, and never keep a copied older release. Each project's marketplace manifest, pstack's included, was checked on 2026-12-23, and the Anthropic Directory listings on 2026-11-03; each project's own listing is the source of truth. [THIRD_PARTY.md](THIRD_PARTY.md) credits each one.
 
 | Companion | What it adds | Official Claude distribution |
 | --- | --- | --- |
 | Intuitive Software Design (ArcanEdge AI, Apache-2.0) | Design, review, and evaluation skills for screens, workflows, navigation, forms, and product behavior | The `arcanedge-plugins` marketplace in [ArcanEdge-AI/intuitive-software-design](https://github.com/ArcanEdge-AI/intuitive-software-design); also listed in the Anthropic Directory |
 | Impeccable (Paul Bakaus, Apache-2.0) | Frontend design commands, design critique and audit, and anti-pattern detection | The `impeccable` marketplace in [pbakaus/impeccable](https://github.com/pbakaus/impeccable) |
-| Taste (Leonxlnx, MIT) | Art direction for websites, product pages, dashboards, and app screens, checked in a real browser; provides the `design-taste-frontend` skill, which the optional [site briefs](claude-prompts/taste-sites.md) call for new sites and redesigns | The `taste-skill` marketplace in [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) |
+| Taste (Leonxlnx, MIT) | Art direction for websites, product pages, dashboards, and app screens, checked in a real browser; provides the `design-taste-frontend` skill, which the optional [site briefs](claude-prompts/taste-sites.md) call for new sites and redesigns, and the `taste-copywriting` skill for website and interface copy | The `taste-skill` marketplace in [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) |
 | Humanizer (blader, MIT) | Editing AI-sounding prose without changing what it says | The `humanizer` marketplace in [blader/humanizer](https://github.com/blader/humanizer); also listed in the Anthropic Directory |
 | pstack (Lauren Tan, MIT) — optional, installed only with `--with-pstack` (`-WithPstack`) | Engineering workflow skills that you invoke by name; only `setup-pstack` can be chosen automatically | The `cursor-plugins` marketplace in [cursor/plugins](https://github.com/cursor/plugins), plugin `pstack` |
 
@@ -339,7 +340,7 @@ With the PowerShell launcher, pass `-WithPstack`.
 - **First install.** The companion step refreshes or adds the `cursor-plugins` marketplace and installs `pstack@cursor-plugins` at user scope, the same way it handles the other companions.
 - **Updates.** A later install updates an enabled `pstack@cursor-plugins` to its latest version without `--with-pstack`, and leaves a disabled one alone. With `--with-pstack`, the installer updates an installed copy even when it is disabled, and does not enable it. Pass `--without-pstack` (`-WithoutPstack`) to leave pstack alone for one run.
 - **Another copy.** A `pstack` plugin installed from another marketplace is a different package. The installer skips pstack, names the other copy, and adds no second one. To use the publisher's release instead, uninstall the other copy first.
-- **Invocation.** When checked on 2026-12-18, pstack shipped 60 skills, and only `setup-pstack` could be chosen automatically. Every other pstack skill sets `disable-model-invocation: true`, so it runs only when you invoke it. It also shipped two subagents, `comment-sicko` and `poteto-agent`, and no hooks or MCP servers.
+- **Invocation.** When checked on 2026-12-23, pstack shipped 60 skills, and only `setup-pstack` could be chosen automatically. Every other pstack skill sets `disable-model-invocation: true`, so it runs only when you invoke it. It also shipped two subagents, `comment-sicko` and `poteto-agent`, and no hooks or MCP servers.
 - **Removal.** Run `claude plugin uninstall pstack@cursor-plugins`. Later installs do not add it back without `--with-pstack`.
 
 To install it yourself:
@@ -360,6 +361,7 @@ Intuitive Software Design and Humanizer are also listed in the Anthropic Directo
 - The playbook's global instructions still apply inside a companion's workflow: a download, package install, network or paid call, or hook change that the user's request does not cover needs their approval; retained behavioral tests are E2E by default; and helpers stay optional and bounded.
 - Invoking a pstack workflow does not waive the playbook's or the repository's testing and comment rules. Where a workflow such as `tdd` or `no-comments` conflicts with them, the agent names the conflict and follows the more authoritative instruction, or asks.
 - Impeccable's own README notes that in Claude Code, installed command hooks run even when you deny the model's own commands, so a first edit can download its engine. Review any hooks a plugin installs before unattended runs. An install in either mode installs Impeccable with its `SessionStart`, `PostToolUse`, and `Stop` hooks; to review them first, run the installer with `--skip-companions` (`-SkipCompanions`) and install Impeccable yourself afterwards.
+- Taste's design skill registers a `Stop` hook that runs its finish gate. The gate belongs to Taste's earlier kit workflow. Its current default is a local browser check that the skill runs itself, and the [site briefs](claude-prompts/taste-sites.md#which-verification-applies) say when each applies.
 - A copy of a companion kept directly under `$CLAUDE_HOME/skills/`, such as an older `intuitive-software-design` or `design-taste-frontend`, is a separate installation that loads alongside the plugin and never updates. The playbook installer never removes it, and an install that runs the companion step warns when it finds one; remove it yourself once the plugin is installed, so only the latest version is active.
 
 ## Skill Listing Budget
@@ -383,7 +385,7 @@ Files that must exist:
 - `$CLAUDE_HOME/CLAUDE.md` — present, or intentionally left as a pointer-only file
 - `$CLAUDE_HOME/.coding-agent-playbook-claude-code-managed-files.tsv` — lists every current managed support file exactly once
 - `$CLAUDE_HOME/agents/` — `local-orchestrator.md`, `read-only-explorer.md`, `senior-reviewer.md`, `docs-researcher.md`, `test-triager.md`, `isolated-worker.md`
-- `$CLAUDE_HOME/skills/` — every package under the repository's `skills/` directory, 29 in this release, each with `SKILL.md` and every file it ships, byte-identical to the source
+- `$CLAUDE_HOME/skills/` — every package under the repository's `skills/` directory, 30 in this release, each with `SKILL.md` and every file it ships, byte-identical to the source
 - `$CLAUDE_HOME/skills/local-ci-preflight/` — `SKILL.md`; in `assets/`, `LOCAL_VALIDATION.template.md`, `claude-md-local-validation.md`, and the `git-staging/` starter; and in `references/`, `preflight.md` and `project-hooks.md`
 - `$CLAUDE_HOME/skills/feature-branch-lifecycle/references/branching-rule.md`
 - `$CLAUDE_HOME/skills/handoff/references/context-contract.md`
@@ -398,14 +400,14 @@ Frontmatter and policy:
 
 - Each `SKILL.md` has `name` and `description`.
 - Each `agents/*.md` has `name`, `description`, `model`, `permissionMode`, `tools`, and `disallowedTools`.
-- Every bundled definition declares an approved route as its default: `read-only-explorer` and `docs-researcher` use `model: haiku` with no `effort` field (Haiku does not support effort); `senior-reviewer`, `test-triager`, `isolated-worker`, and `local-orchestrator` use `model: opus` and `effort: medium`. The actual model is chosen per dispatch for the work, on those routes unless a user or authorized maintainer selects a specific model for one assignment; effort can only be set in the definition, so this is what makes `medium` the effective level for delegated judgment work. No bundled definition uses `sonnet`, `fable`, `inherit`, `high`, `xhigh`, or `max`.
+- Every bundled definition declares an approved route as its default: `read-only-explorer` and `docs-researcher` use `model: haiku` with no `effort` field; `senior-reviewer`, `test-triager`, `isolated-worker`, and `local-orchestrator` use `model: opus` and `effort: medium`. The actual model is chosen per dispatch for the work, on those routes unless a user or authorized maintainer selects a specific model or effort for one assignment; the definition's `effort` is what makes `medium` the effective level for delegated judgment work otherwise. No bundled definition uses `sonnet`, `fable`, `inherit`, `high`, `xhigh`, or `max`.
 - Every bundled definition separates its **Role perspective**, which the root may apply directly, from its **Delegated use** rules, which apply only to an actual subagent, with an **Applying this perspective directly** section between them.
 - Validation covers the six playbook-managed definitions by name. Other agent definitions the user keeps under the same directory are outside its scope and are neither checked nor changed.
 - `read-only-explorer`, `docs-researcher`, and `senior-reviewer` use `permissionMode: plan` and list neither `Edit` nor `Write`.
 - `test-triager`, `isolated-worker`, and `local-orchestrator` use `permissionMode: default`. No bundled role uses `acceptEdits`, `auto`, `dontAsk`, or `bypassPermissions`.
 - Only `local-orchestrator.md` lists `Agent` in `tools`. The other five list `Agent` in `disallowedTools`, which is what actually prevents a third nesting layer — Claude Code allows nesting by default, so prompt text alone does not stop a spawn.
 - No bundled agent sets `isolation: worktree`.
-- Exactly one definition per role; the model is chosen per invocation instead of through model-specific or effort-specific copies, and effort stays in the definition.
+- Exactly one definition per role; the model is chosen per invocation instead of through model-specific or effort-specific copies, and effort comes from the definition unless a user or authorized maintainer selected a level for that assignment.
 
 Package integrity:
 
@@ -419,9 +421,9 @@ Separately from the installer, the repository's own validator, `scripts/validate
 Content:
 
 - Delegation guidance states that the root session implements directly by default, uses subagents sparingly — only when a bounded piece's concrete benefit outweighs its context, coordination, latency, and review cost, or independent assistance is required — under a finite launch and retry allowance, that helper assignments are flat by default, that a role's perspective can be applied directly without a dispatch and without changing the root's configuration, that self-review never satisfies an independent-verification gate, and that direct execution waives no skill, reference, graph-planning, or verification requirement.
-- Routing guidance states the default routes chosen by the work (Haiku for lookup and extraction, Opus at `medium` for judgment, the root itself for the hardest reasoning), that a user or authorized maintainer may select a specific model for one assignment within host, organization, and spending limits without changing effort, that each definition's model is its default for its typical work, that the choice never follows the main session's model and applies to nested dispatches, retries, and replacements; that the main session's model, effort, and speed stay as the user configured them; that Claude Code resolves the model as per-invocation `model`, then frontmatter, then `CLAUDE_CODE_SUBAGENT_MODEL`, then the main model; and that `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` and organization allowlists can override that and must be reported rather than silently accepted.
+- Routing guidance states the default routes chosen by the work (Haiku for lookup and extraction, Opus at `medium` for judgment, the root itself for the hardest reasoning), that a user or authorized maintainer may select a specific model, effort, or both for one assignment within host, organization, and spending limits, that each definition's model is its default for its typical work, that the choice never follows the main session's model and applies to nested dispatches, retries, and replacements; that the main session's model, effort, and speed stay as the user configured them; that Claude Code resolves the model as per-invocation `model`, then frontmatter, then `CLAUDE_CODE_SUBAGENT_MODEL`, then the main model; and that `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` and organization allowlists can override that and must be reported rather than silently accepted.
 - Routing guidance states that nesting is enabled by default at three layers, that this playbook caps at two, and that `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=2` is optional hardening rather than a precondition.
-- Routing guidance states that `effort` is a role property that overrides session effort, not a ceiling inherited from the caller, that there is no per-invocation effort parameter, and that Haiku does not support `effort`.
+- Routing guidance states that `effort` is a role property that overrides session effort, not a ceiling inherited from the caller, and that the call's `effort` parameter is used only for a level that a user or authorized maintainer selected.
 - Task-graph guidance treats nodes as work outcomes with dependencies; a node never implies a helper, and the helper launch allowance, graph dependencies, approval gates, and worktree permits are distinct controls.
 - Branch guidance routes feature work that may use one or more development branches to `feature-branch-lifecycle`, keeps the detailed procedure in that skill's packaged reference rather than the global instructions, and states that the sequence grants no authority to open or merge pull requests, delete branches, or promote production.
 - Design guidance asks for the whole affected flow to be understood first, for existing components, dialogs, hooks, validators, and utilities to be reused, composed, extended, or improved before new code is written, for a substantial replacement to be justified by evidence of a significant benefit over improving the existing implementation, and accepts shared code only for a current need, a real boundary or invariant, an established convention, or meaningful duplication removed.
@@ -431,7 +433,11 @@ Content:
 - Local preflight guidance runs the existing checks directly for an ordinary local change, uses the full preflight for CI setup, workflow changes, failure diagnosis, and before a push, pull request, or CI dispatch, runs cheap checks before builds and dependent E2E checks, keeps local evidence separate from remote acceptance, and grants no authority to push, deploy, call cloud services, start shared services, or dispatch remote CI.
 - Legacy-path guidance routes ending support, uncertain dependencies, duplicate writers, old contracts, and fallbacks to `legacy-path-retirement`, skips it for an internal substitution that leaves the contracts unchanged, and the skill requires dependency evidence or an explicit retention requirement, treats a search that finds nothing as an evidence gap rather than proof, treats hypothetical users and obsolete test accounts as no support commitment, decides data retention separately, and preserves correctness safeguards.
 - Handoff guidance names only session actions Claude Code supports, never offers a resume, fork, branch, or cross-session message as a fresh continuation, and authorizes preparing the continuation rather than continuing the work.
-- Session-cleanup guidance derives its surface from the repository against a verified baseline, preserves unrelated work, and routes branch deletion and worktree removal to their own lifecycle skills.
+- Session-cleanup guidance derives its surface from the repository against a verified baseline, preserves unrelated work, stops when its criteria are met, reports inside the requested response, and routes branch deletion and worktree removal to their own lifecycle skills.
+- Comment guidance defaults to no new code comments and preserves legal notices, tool directives, required API documentation, comments a project or user requires, and brief explanations of essential constraints the code cannot express.
+- Review guidance looks for the strongest counterevidence before reporting a finding, accounts for every finding, and repeats a required independent review when a later correction invalidates it.
+- Recovery guidance continues authorized work past milestones, holds only the work that depends on a blocker, and records what is needed to resume.
+- `model-upgrade-review` is read-only by default, separates model changes from instruction changes, gives every item a disposition, and treats a release as no authority to edit, reroute, install, or run paid comparisons.
 - `skills/reference-doc-routing/references/engineering-design.md` is installed, and `reference-doc-routing` and `legacy-path-retirement` route non-trivial design decisions to it.
 - `skills/reference-doc-routing/references/Software_Development_Glossary.md` is installed for individual term lookups, and the global instructions name it for terminology that project context leaves unclear.
 - Worktree guidance states that an isolated subagent branches from the repository default branch rather than the parent's `HEAD` unless `worktree.baseRef` is `"head"`.
@@ -477,6 +483,7 @@ $CLAUDE_HOME/skills/senior-code-review/
 $CLAUDE_HOME/skills/session-cleanup/
 $CLAUDE_HOME/skills/local-ci-preflight/
 $CLAUDE_HOME/skills/aws-local-preflight/
+$CLAUDE_HOME/skills/model-upgrade-review/
 $CLAUDE_HOME/skills/multi-role-repo-review/
 $CLAUDE_HOME/skills/repository-assessment/
 $CLAUDE_HOME/skills/technical-debt-auditor/

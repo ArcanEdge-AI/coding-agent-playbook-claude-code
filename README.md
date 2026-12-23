@@ -169,6 +169,7 @@ The intent is not to make the agent slower for its own sake. The intent is to ma
 | Global instructions | `custom-instructions/` | Tool-agnostic behavior rules for elegant, maintainable code. Paste into your global `CLAUDE.md`. |
 | Prompts | `claude-prompts/` | Setup, active-project coordination, and optional [Taste site briefs](claude-prompts/taste-sites.md). |
 | Workflow skills | `skills/` | Eleven self-contained packages — local CI preflight, task-graph, subagent, worktree, and feature-branch orchestration, session coordination, handoff to a fresh session, end-of-work cleanup, legacy-path retirement, document routing, and senior review — each shipping the references, templates, and assets it depends on: the local validation contract, the approved helper routes, delegation rules, the engineering-design decision aid, worktree lifecycle, the branching rule, session coordination, the handoff context contract, the cleanup methodology, and the repository documentation templates. |
+| Model upgrades | [`model-upgrade-review`](skills/model-upgrade-review/SKILL.md) | Review a new Claude model or an adoption decision, and recommend which instructions, skills, agent definitions, and routes to keep, simplify, update, consolidate, or retire. Read-only by default. |
 | AWS local preflight | [`aws-local-preflight`](skills/aws-local-preflight/SKILL.md) | Moto-first local coverage and fail-closed endpoint isolation for complete local application flows; extends the local CI contract and reports what still needs real AWS acceptance. |
 | Agent autonomy | [`repository-assessment`](skills/repository-assessment/SKILL.md) | Trace a workflow down the trust pyramid and identify where an agent can prevent or detect recurring mistakes. |
 | Repository reviews | [`multi-role-repo-review`](skills/multi-role-repo-review/SKILL.md), [`technical-debt-auditor`](skills/technical-debt-auditor/SKILL.md) | Evidence-backed cross-functional reviews and resumable technical-debt audits. |
@@ -178,7 +179,7 @@ The intent is not to make the agent slower for its own sake. The intent is to ma
 | Companion plugins | [`INSTALL.md`](INSTALL.md#companion-plugins), [`THIRD_PARTY.md`](THIRD_PARTY.md) | Intuitive Software Design, Impeccable, Taste, and Humanizer, plus the optional pstack when you pass `--with-pstack`. Not bundled: each one downloads separately from its official Claude distribution — its project's Claude Code plugin marketplace or the Anthropic Directory. An install installs or updates each one to its latest version through `claude plugin`. |
 | Repository guidance | `CLAUDE.md` | Instructions for maintaining this public playbook repository. |
 
-The installer ships 29 skill packages. The eleven production specialist lanes are:
+The installer ships 30 skill packages. The eleven production specialist lanes are:
 
 | Skill | Focus |
 | --- | --- |
@@ -236,7 +237,14 @@ When a check fails, verify the expected behavior against the contract and try th
 
 Runtime environments are recovered before they are replaced. Reuse the established containers, browsers, and virtualized environments; recover them in dependency order with at most two recovery cycles unless a project runbook sets another finite limit; start browser tests with one worker when safe capacity is unverified or heavy jobs already overlap; prefer tools that leave your active application in focus; and tear down only what the task itself started. The shared [runtime-resources reference](skills/reference-doc-routing/references/runtime-resources.md) holds the detail.
 
-The global instructions stay short: authority, expected behavior, and verification first, with each procedure and Claude Code mechanic in the skill that owns it.
+The global instructions stay short: authority, expected behavior, and verification first, with each procedure and Claude Code mechanic in the skill that owns it. They ask Claude to:
+
+- restate the goal and up to three material assumptions before substantial or ambiguous work, then keep going
+- check a premise that could defeat the goal, and silently ask what a 10x improvement would take before settling on an approach
+- explain a decision when asked why, and change it on evidence rather than on pushback
+- continue until the authorized work is finished, work around what blocks one part of it, and call it blocked only when nothing authorized can advance it
+- add no new code comment unless it is required or states an essential constraint the code cannot express
+- keep the author's premise, experience, certainty, and voice when writing on someone's behalf
 
 Agent-facing instructions are written with STE-inspired clarity: one main instruction per sentence, explicit actors and conditions, and consistent terms, keeping exact identifiers and every consequential qualifier. This is an authoring approach, not a claim of ASD-STE100 compliance, and it imposes no restricted dictionary or sentence-length limit on technical content.
 
@@ -284,12 +292,12 @@ When a helper is worth dispatching, its model is chosen for the work being assig
 
 | Work | Route |
 | --- | --- |
-| Narrow lookup, extraction, file mapping, log summaries — evidence the root checks directly | `haiku`, which has no effort level |
+| Narrow lookup, extraction, file mapping, log summaries — evidence the root checks directly | `haiku`, with no effort set |
 | Clear implementation, local fixes, bounded planning, straightforward review | `opus` at the definition's `medium` |
 | Difficult debugging, coupled changes, substantial review, conflicting evidence | `opus` at `medium`, with a sharper, narrower assignment |
 | The hardest architecture questions and complex cross-system reasoning | The root session, on the model the user selected. Not delegated |
 
-Each definition's `model` is the default for its typical work; the model passed on the `Agent` call selects the actual route, so an Opus role handed only extraction can run on `haiku`, and judgment work never runs on Haiku by default. `medium` is Anthropic's documented default for Opus 5.5, and Anthropic reports it matches or exceeds Opus 5 at `high` there. `high`, `xhigh`, and `max` on a helper are deliberately not default routes — they remove the per-turn thinking ceiling and consume usage quickly on work the root verifies anyway — and neither are `sonnet`, `fable`, or fast mode. A user or authorized maintainer can select a specific model for one task within host, organization, and spending limits; the root passes it on that call, and effort still comes from the definition. The user picks the root session's model, effort, and speed, and nothing in a task changes them; only the root reassigns a helper's route, and a helper never changes its own. The defaults are policy choices, not a measured ranking, and they change only by an explicit maintainer decision.
+Each definition's `model` is the default for its typical work; the model passed on the `Agent` call selects the actual route, so an Opus role handed only extraction can run on `haiku`, and judgment work never runs on Haiku by default. `medium` is Claude Code's documented default effort for the current Opus models. `high`, `xhigh`, and `max` on a helper are deliberately not default routes — they consume usage quickly on work the root verifies anyway — and neither are `sonnet`, `fable`, or fast mode. A user or authorized maintainer can select a specific model, a specific effort, or both for one task within host, organization, and spending limits, and the root passes that selection on the call. The user picks the root session's model, effort, and speed, and nothing in a task changes them; only the root reassigns a helper's route, and a helper never changes its own. The defaults are policy choices, not a measured ranking, and they change only by an explicit maintainer decision.
 
 How Claude Code resolves a subagent's model (v2.1.251 and later), strongest first:
 
@@ -297,14 +305,14 @@ How Claude Code resolves a subagent's model (v2.1.251 and later), strongest firs
 per-invocation `model`        ← the model chosen for the work, passed on every call
 frontmatter `model`           ← the definition's default for its typical work
 CLAUDE_CODE_SUBAGENT_MODEL    ← only reached if neither of the above names a model
-main conversation's model     ← last resort
+main conversation's model     ← last resort; for a nested helper, the spawning subagent's model
 ```
 
 Two things can still change what runs: `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` makes Claude Code ignore every definition's model and refuse the per-call parameter, and an organization `availableModels` allowlist can substitute. When either applies, the playbook reports the constraint and keeps the work in the root session rather than accepting a substitute.
 
-### Effort can only be set in the definition
+### Effort belongs to the role
 
-`effort` is set in frontmatter and, per the Claude Code subagent contract, **overrides the session effort level**. There is no per-invocation effort argument, and a definition that omits it inherits the session's level — so dispatching a bundled Opus role is what makes `medium` the effective level, and dispatching a built-in agent type instead silently drops back to session effort. This is also why the model can follow the work while effort belongs to the role, and why there is exactly one definition per role rather than a copy per effort level.
+`effort` is set in frontmatter and, per the Claude Code subagent contract, **overrides the session effort level**. Dispatching a bundled Opus role is what makes `medium` the effective level; a built-in agent type does not carry it. When you ask for a specific level on one assignment, Claude Code v2.1.292 and later can pass it on the `Agent` call, so there is exactly one definition per role rather than a copy per effort level. The two Haiku roles set no effort and normally run at their model's own default.
 
 Effort is a property of the role, not a ceiling inherited from the caller. A session running at `low` still gets `senior-reviewer` at `medium`, and a session running at `high` still gets it at `medium`: the helper's effort is the role's economy, not the caller's setting.
 
@@ -557,7 +565,7 @@ Debris, abandoned approaches, speculative compatibility, unnecessary complexity
     ↓
 The project's own validation pipeline
     ↓
-Cleaned Up · Validation · Problems Found · Remaining Issues · Final State
+One final state, reported inside the response you asked for
 ```
 
 Compatibility code needs evidence. Code introduced and superseded within an unmerged branch never shipped, so it goes; compatibility code older than the work goes through `legacy-path-retirement` first. Unrelated changes, including another session's, are preserved. The pass uses no destructive git commands, commits nothing on its own initiative, and routes branch deletion and worktree removal to their own lifecycle skills. It also reconciles the runtime resources the task started or recovered, and closes only the ones the task owns.
@@ -691,6 +699,8 @@ skills/reference-doc-routing/references/README.md
     │   └── references/
     │       ├── preflight.md
     │       └── project-hooks.md
+    ├── model-upgrade-review/
+    │   └── SKILL.md
     ├── multi-role-repo-review/
     │   └── SKILL.md
     ├── multi-session-coordination/

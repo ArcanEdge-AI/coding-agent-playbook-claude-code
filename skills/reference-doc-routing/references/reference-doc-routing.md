@@ -58,7 +58,7 @@ Primary evidence is: current code, tests, schemas, configuration, logs, build ou
 
 ## Passing documents to subagents
 
-A subagent starts with a fresh context. It sees only what you send.
+A subagent starts with a fresh context. It sees only what you send and the `CLAUDE.md` files Claude Code loads for it.
 
 Send **the path and the relevant section**, not the document:
 

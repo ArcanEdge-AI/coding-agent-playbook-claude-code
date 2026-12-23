@@ -31,6 +31,7 @@ Identify and safely improve maintainability risks without changing product behav
 - Debug statements
 - Temporary console logging
 - Commented-out experimental code
+- Comments that restate the code or excuse a defect
 - Duplicated logic
 - Overly complex functions, classes, components, or modules
 - Poor naming
@@ -66,7 +67,7 @@ When the same error recurs, find the first boundary that can distinguish valid u
 - Prefer an API that accepts only valid inputs or a module boundary that hides unsupported operations.
 - If callers must stay compatible, look for a precise rule in the existing checker. For example, restrict a forbidden import at the affected boundary and name the supported alternative in the diagnostic.
 - Before enabling a rule, try a known violation and a legitimate use with the existing tooling. Check the impact on current callers. Narrow noisy rules. If legacy violations block adoption, use existing tooling to prevent new ones while cleaning up authorized cases. Keep the remaining backlog visible.
-- Check whether a workaround points to a design conflict. For example, a delay added to wait for readiness may hide a missing completion signal. Fix the cause where feasible. Keep comments that explain intent or necessary exceptions. A comment cannot enforce a constraint.
+- Check whether a workaround points to a design conflict. For example, a delay added to wait for readiness may hide a missing completion signal. Fix the cause where feasible. Express intent in names, structure, types, and contracts. Keep required comments and brief statements of essential constraints the code cannot express. A comment cannot enforce a constraint.
 - If the rule requires a wider migration or shared policy change outside scope, report the failure and proposed boundary. Do not impose a repository-wide rule for a local defect.
 
 ## Severity guidance

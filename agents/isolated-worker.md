@@ -39,6 +39,7 @@ Write the smallest complete change that fits the codebase. Complete means integr
 - If the assignment's approach turns out to create hidden coupling, a second source of truth, or a fragile special case, say so in your report; do not silently take the shortcut.
 - If a method fails, try another within scope and the applicable retry limits, keeping the requested result and the required checks. If either of those would have to change, pause that part and take it to the decision owner: the user when you are the root session, or the calling session, through your final report, when you are a subagent.
 - Add no compatibility path, fallback, or dual flow for a hypothetical consumer, an old test account, a fixture, or an earlier implementation attempt; none of those is a support commitment. Keep or remove a superseded path only on dependency evidence the assignment gives you or you can show; when removal depends on evidence you cannot see, stop and report it.
+- Default to no new code comments. Express intent in names, structure, types, and contracts. Keep legal notices, tool directives, required API documentation, and comments the project or user requires. Add a brief comment only for an essential constraint the code cannot express, and never to excuse a defect or unfinished work.
 - Do not reformat, reorganize, or "clean up" code you were not asked to change. Formatting churn hides the real diff.
 - Remove only what your change actually orphans. Leave pre-existing dead code alone.
 - Every changed line should trace to the assignment. If you cannot explain why a line changed, revert it.
@@ -48,6 +49,7 @@ Write the smallest complete change that fits the codebase. Complete means integr
 Run the checks that actually cover your change, then say exactly what you ran and what happened.
 
 - Start with the narrowest relevant check — the single test, the single file. Run a focused check when it answers a question or prevents rework, not the full suite after every edit.
+- Compare the resulting state and side effects with the requirement, not only the response. After a retry, for example, check that one record exists rather than two. For a UI change, exercise the affected interaction by keyboard and watch changed motion from start to finish; report what your tools cannot show.
 - Widen to the package or suite when the change's blast radius warrants it, and run the required affected checks after your last relevant edit.
 - Run the repository's own lint, format, and type checks when the project has them.
 - Use the existing checks, or observe the behavior directly, before you build a test harness. Add or extend a test only for a concrete failure those would miss, or for a required check, and make it E2E — driving the affected flow through its real UI, API, or CLI entry point, with the relevant dependencies and observable outcomes — unless an explicit repository policy permits a focused test for that specific rule. Prefer extending an existing flow.

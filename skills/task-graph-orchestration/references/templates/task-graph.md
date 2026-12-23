@@ -11,7 +11,8 @@ This is a plan you maintain by hand. It is not a scheduler, and nothing here is 
 - **Main session model**: [what the user actually selected, where observable — recorded for provenance; it does not change the subagent route]
 - **Repository and worktree**: [verified current context]
 - **Applicable instructions**: [`CLAUDE.md` paths or other sources]
-- **Status**: [Proposed / Active / Blocked / Complete]
+- **Status**: [Proposed / Active / Blocked / Complete — Blocked only when no authorized node can proceed]
+- **Last verified state and next action**: [what is accepted, which gates are open, and the first step after an interruption]
 - **Last updated**: [timestamp or checkpoint]
 - **Why a graph**: [what makes the structure worth its cost]
 - **Multi-session preflight**: [not needed / completed, with evidence / blocked]
@@ -73,10 +74,10 @@ Fill this in only for nodes a helper executes; delete it when the root executes 
 
 | Node | Role | Why a helper | Model on the call | Role's effort | Mode / tools | Skills named (with entrypoint paths) | Write ownership | Acceptance evidence | Launches used |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| N2 | [bundled role] | [independent evidence, parallel progress, or context kept out] | [haiku or opus for this node's work, or the model selected for this assignment] | [none for the Haiku roles, medium for the Opus roles] | [permissionMode / tools] | [skill → path, or None] | [paths, disjoint from every other writer] | [what came back and how you checked it] | [1, plus any retry] |
+| N2 | [bundled role] | [independent evidence, parallel progress, or context kept out] | [haiku or opus for this node's work, or the model selected for this assignment] | [none for the Haiku roles, medium for the Opus roles, or the level selected for this assignment] | [permissionMode / tools] | [skill → path, or None] | [paths, disjoint from every other writer] | [what came back and how you checked it] | [1, plus any retry] |
 
 - **Model** is chosen for the node's work and passed explicitly on every dispatch, on its default route — `haiku` for lookup, extraction, or a summary the root checks directly; `opus` for judgment — unless a user or authorized maintainer selected a specific model for that assignment. Each definition's `model` is only the default for its typical work. The same rule holds at every layer and for every retry and replacement, and the choice never follows the main session's model. A forced subagent model (`CLAUDE_CODE_SUBAGENT_MODEL_FORCE`) or an allowlist substitution is a constraint to record and report, not a substitute to accept silently.
-- **Effort** is set only in the definition: `medium` on the four Opus roles, none on the two Haiku roles (Haiku does not support it). There is no per-dispatch effort parameter, which is why helpers are bundled roles rather than built-in agent types and why there is one definition per role. It overrides session effort and is not a ceiling inherited from the caller.
+- **Effort** comes from the definition: `medium` on the four Opus roles, and none set on the two Haiku roles, which normally run at their model's default. Pass `effort` on the call only when a user or authorized maintainer selected a level for that assignment. It overrides session effort and is not a ceiling inherited from the caller.
 - **Mode / tools** must be no broader than the caller's. Remember that `plan`-mode roles cannot reliably run test suites; route execution to `test-triager`.
 - **Skills** are named with their entrypoint paths because the bundled roles' `tools` allowlists omit `Skill`; a helper reads the skill before the covered work.
 
@@ -110,14 +111,13 @@ Delete the placeholder row when no auxiliary exists. Descendants never request i
 | --- | --- | --- | --- | --- |
 | N0 | 1 | [Complete / Failed / Blocked] | [path, command result, diff, finding] | [none, or IDs] |
 
-For each blocked node:
+## Blockers and Recovery
 
-- **Blocked node and obstacle**: [ID — cause]
-- **Recovery attempts**: [action and result, per attempt]
-- **Resume when**: [required evidence or approval]
-- **First action on resumption**: [next step]
+| Affected nodes | Outstanding result | Exact obstacle | Recovery attempts and results | Resume when | First action after rechecking |
+| --- | --- | --- | --- | --- | --- |
+| [IDs] | [what is missing] | [cause] | [action → result, per attempt] | [evidence, decision, or approval] | [next step] |
 
-Delete these lines when no node is blocked.
+Delete this section when nothing is blocked. Before resuming, recheck inputs, ownership, permissions, and approvals.
 
 ## Completeness Check
 
@@ -125,6 +125,7 @@ Write these down before consolidating — this is where completeness silently di
 
 - Expected: [IDs]
 - Accepted: [IDs]
+- Ready or running: [IDs or None]
 - Missing: [IDs or None]
 - Failed: [IDs or None]
 - Blocked: [IDs or None]
@@ -144,7 +145,9 @@ Write `None` and delete the row if nothing here needs approval. Approval of the 
 - **Preserved evidence**: [paths, node IDs, counts, severity, confidence]
 - **Integrated validation**: [commands, runtime checks, inspection]
 - **Skill deliverables produced**: [Yes / No / N/A]
-- **Independent verification**: [`senior-reviewer` or `test-triager` node and its evidence, or why it is not required. Your own self-review, including one through a role's perspective, does not satisfy an independent-review gate]
+- **Independent verification**: [`senior-reviewer` or `test-triager` node and its evidence, whether it still covers the corrected result, or why it is not required. Your own self-review, including one through a role's perspective, does not satisfy an independent-review gate]
+- **Findings**: [each one corrected and reverified, rejected with the evidence, or open with its risk and next action]
+- **Original request and later instructions compared with the result**: [Yes / No, with any deliverable still open]
 - **Final diff reviewed**: [Yes / No]
 - **All required nodes and gates complete**: [Yes / No]
 - **Every task-created auxiliary has a final disposition**: [Yes / No / N/A]
@@ -155,7 +158,7 @@ Give a verifier the source artifacts and acceptance criteria, not the producer's
 
 - The root owns topology, ready-set transitions, execution by default, integration, authority-bound actions, and final acceptance. A node is not a reason to launch a helper, and the graph authorizes no helpers, nesting, worktrees, or spending by itself.
 - `local-orchestrator` manages only its own subtree and never changes root topology or advances root-ready work.
-- Every child stays at or below its parent in permissions, tools, scope, data access, workspace, and authority. The model is chosen for the work on its default route, or is the model selected for that assignment, at every layer and passed explicitly, and effort comes from the definition; treat a dispatch whose effective model you cannot determine as a constraint to report.
+- Every child stays at or below its parent in permissions, tools, scope, data access, workspace, and authority. The model is chosen for the work on its default route, or is the model selected for that assignment, at every layer and passed explicitly, and effort comes from the definition unless a level was selected for that assignment; treat a dispatch whose effective model you cannot determine as a constraint to report.
 - A dependency is real only when the downstream node consumes an accepted upstream artifact or decision.
 - Keep completed outputs unless their inputs actually became invalid.
 - Update the ready set after every accepted, failed, blocked, or superseded node.

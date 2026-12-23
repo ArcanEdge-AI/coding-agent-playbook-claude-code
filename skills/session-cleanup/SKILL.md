@@ -57,7 +57,7 @@ This skill does not delete branches or remove worktrees. A temporary branch that
 4. Validate with the project's own commands, narrowest first, then the broader required gates. Classify every failure or unrun check as work-delta-introduced, pre-existing, environmental or tooling, or unknown. A material changed behavior that could not be validated cannot be called complete and clean.
 5. Report blockers and unresolved ownership or compatibility evidence plainly.
 
-Before every additional change, ask: *is this necessary to correctly complete, simplify, stabilize, or clean up the current work delta?* If not, leave it and record the unrelated issue separately.
+Before every additional change, ask: *is this necessary to correctly complete, simplify, stabilize, or clean up the current work delta?* If not, leave it and record the unrelated issue separately. Stop when the outcome is verified and the applicable sections below are satisfied.
 
 ### Which methodology sections apply
 
@@ -85,28 +85,10 @@ Before every additional change, ask: *is this necessary to correctly complete, s
 
 `senior-code-review` reviews the final diff before you hand it over; run it on whatever this pass changes. This skill is the broader editing pass that comes first at the end of substantial work: it reconstructs the whole delta, removes what should not ship, and runs the full validation pipeline.
 
-## Required report
+## Report
 
-Return exactly these five sections, even when one is empty:
+Fold the result into the response the user asked for. Write a separate cleanup report only when the user or the project asks for one.
 
-```text
-## Cleaned Up
-[Meaningful cleanup performed.]
-
-## Validation
-[Checks actually run, and their outcomes.]
-
-## Problems Found
-[Defects, incomplete work, accidental technical debt, abandoned approaches,
-speculative compatibility paths, or unnecessary complexity discovered.]
-
-## Remaining Issues
-[Work-delta-introduced issues, pre-existing issues, and optional future
-improvements, kept separate, each with the reason it was left.]
-
-## Final State
-[Exactly one of: complete and clean / complete with documented remaining issues /
-not yet safe to consider complete]
-```
+Within that response, state exactly one final state: `complete and clean`, `complete with documented remaining issues`, or `not yet safe to consider complete`. Then give only what affects the user's understanding or next step: the meaningful cleanup, the checks that ran and their outcomes, the problems found, and the issues that remain, each with the reason it was left. Keep work-delta issues, pre-existing issues, and optional improvements apart. Leave out empty categories.
 
 Use `not yet safe to consider complete` for a required work-delta defect or material unvalidated behavior. Documented remaining issues allow a complete state only when they do not block a validated requirement. Never claim `complete and clean` when required validation did not run, or when the baseline, the ownership of material changes, or material changed behavior is unresolved.

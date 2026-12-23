@@ -83,7 +83,7 @@ Add explicit consolidation nodes where several outputs must combine. Add indepen
 
 A node is ready when every declared dependency has an **accepted** output and every hidden constraint is satisfied.
 
-When a node is blocked, record the obstacle, each recovery attempt and its result, the condition for resuming, and the first action on resumption, and keep executing the other ready nodes. When conditions change, recheck the node's inputs, ownership, and approvals before you return it to `Ready` and resume it.
+A blocked node holds only the nodes that depend on it. Keep executing every other ready node, and keep the task active while any authorized work can proceed.
 
 - Execute ready nodes yourself, in an order that respects the edges. A node is not a reason to launch a helper.
 - Hand a ready node to a helper only when the executor decision above holds, the allowance has room, and there is runtime, safety, permission, and ownership capacity. Concurrent-subagent limits are backpressure, not a reason to queue speculative work.
@@ -103,7 +103,7 @@ Applicable skills (name and entrypoint path, read before the covered work):
 Output shape and acceptance condition:
 Read scope / write ownership:
 Model: [haiku or opus, chosen for this node's work]
-Role (and the effort its definition sets):
+Role (its definition sets the effort, unless the user selected a level):
 Permission mode and tools:
 Exact workspace:
 Verification gate:
@@ -116,10 +116,21 @@ A subagent must not restructure your graph, consume undeclared inputs, widen its
 1. Check the output against its acceptance condition and the primary evidence.
 2. Record status, evidence, artifacts, and any assumption that changed.
 3. Keep dependents blocked while an output is missing, failed, or rejected.
-4. Recompute the ready set.
+4. Recompute the ready set, and start the newly ready work without waiting for another instruction.
 5. Before consolidating, write down which node IDs you expected, received, are missing, failed, or blocked.
 
-For large fan-out, consolidate in layers. Preserve node IDs, paths, evidence references, counts, severity, and confidence. Do not collapse specific findings into a vague summary — that is where completeness silently disappears. Confirm every expected node appears exactly once or is explicitly listed as missing, failed, blocked, or superseded.
+For large fan-out, consolidate in layers. Preserve node IDs, paths, evidence references, counts, severity, and confidence. Do not collapse specific findings into a vague summary — that is where completeness silently disappears. Confirm every expected node appears exactly once or is explicitly listed as ready, running, missing, failed, blocked, or superseded.
+
+## Recover and resume
+
+When a node is blocked, record the affected nodes, the outstanding result, the exact obstacle, each recovery attempt with its result, the condition for resuming, and the first action after that condition is rechecked.
+
+When you resume — after a blocker clears, an interruption, or compaction — work from the task record rather than from memory:
+
+1. Find the last verified state, the open gates, and the earliest unresolved dependency.
+2. Recheck what may have changed: inputs, file ownership, repository state, permissions, and approvals. Return a blocked node to `Ready` only after that check.
+3. Reuse accepted results whose inputs still hold. Reopen a completed node only when changed evidence or a changed dependency invalidates it.
+4. Invoke this skill again after compaction when you still need its later steps. Claude Code keeps only the start of each invoked skill in the compacted context.
 
 ## Verify and retry narrowly
 
@@ -133,11 +144,14 @@ When a gate fails:
 - Rerun or rework the failed node after stating the failure evidence and what will change. If a helper ran it, the retry stays on the same route — the default for the work, or the user's selection for that assignment — and consumes the allowance; a different model is not a substitute for a sharper assignment, and effort is never raised to make it pass.
 - Rerun downstream nodes **only** where the input they consumed actually became invalid.
 - Update the affected portion of the graph when the failure reveals a missing dependency or a wrong decomposition.
-- Stop retrying when the same failure repeats, and report the blocker.
+- Stop retrying when the same failure repeats, and record the blocker.
+- When a correction changes what an independent verification covered, rerun that verification for the affected part before you accept the node.
 
 Use the graph to inform progress updates. Tell the user about changes to the expected result, dependencies, timing, or decisions they can still influence, and keep routine node transitions in the task record.
 
-Before completion: verify combined behavior and the final diff, confirm the completeness counts, and confirm no required node or approval gate is still open. Reconcile every task-created auxiliary worktree.
+Before completion, compare the result with the original request and every later instruction, not only with the graph. Verify combined behavior and the final diff, confirm the completeness counts, and confirm that no required node, finding, deliverable, or approval gate is still open. Reconcile every task-created auxiliary worktree.
+
+Report the task as blocked only when no remaining authorized action can advance the requested outcome. Then state what is unfinished, the obstacle, what you tried, the smallest decision, permission, or external change needed, and the first action to resume.
 
 ## Approval gates
 
