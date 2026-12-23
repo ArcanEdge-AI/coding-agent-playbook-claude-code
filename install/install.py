@@ -81,12 +81,12 @@ AGENT_NAMES = (
     "test-triager",
 )
 READ_ONLY_AGENTS = frozenset({"read-only-explorer", "docs-researcher", "senior-reviewer"})
-# The two lookup roles default to Haiku; the four judgment roles default to Opus 5.5.
+# The two lookup roles default to Haiku; the four judgment roles default to Opus.
 # The actual model is chosen per dispatch for the work: its default route, or a model
-# that a user or authorized maintainer selected for one assignment.
+# or effort that a user or authorized maintainer selected for one assignment.
 HAIKU_AGENTS = frozenset({"read-only-explorer", "docs-researcher"})
-# Approved default routes as (model, effort). Haiku has no effort levels, so its
-# route carries None; Opus 5.5 runs at medium, Anthropic's documented default for it.
+# Approved default routes as (model, effort). The lookup route sets no effort, so
+# the helper normally runs at its model's own default; the judgment route pins medium.
 # Sonnet, Fable, inherit, and any effort above medium are deliberately not helper routes.
 APPROVED_ROUTES = frozenset({("haiku", None), ("opus", "medium")})
 FRONTMATTER_KEYS = ("name", "description", "model", "permissionMode", "tools", "disallowedTools")
@@ -134,7 +134,7 @@ class Companion:
 COMPANIONS = (
     Companion("intuitive-software-design", "arcanedge-plugins", "ArcanEdge-AI/intuitive-software-design", ("intuitive-software-design",)),
     Companion("impeccable", "impeccable", "pbakaus/impeccable", ("impeccable",)),
-    Companion("taste-skill", "taste-skill", "Leonxlnx/taste-skill", ("design-taste-frontend", "taste-skill")),
+    Companion("taste-skill", "taste-skill", "Leonxlnx/taste-skill", ("design-taste-frontend", "taste-copywriting", "taste-skill")),
     Companion("humanizer", "humanizer", "blader/humanizer", ("humanizer",)),
     # Its skill names, such as tdd, are generic enough to collide with a user's
     # own skills, so no standalone-copy warning is attempted for it.

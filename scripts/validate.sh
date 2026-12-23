@@ -13,9 +13,9 @@ READ_ONLY_AGENTS="read-only-explorer docs-researcher senior-reviewer"
 WRITE_AGENTS="test-triager isolated-worker local-orchestrator"
 ALL_AGENTS="$READ_ONLY_AGENTS $WRITE_AGENTS"
 # Each definition declares an approved default route: the two lookup roles Haiku with no
-# effort (Haiku has none), the four judgment roles Opus at medium. The model actually
-# dispatched is chosen per call for the work: its default route, or a model that a user
-# or authorized maintainer selected for one assignment. Only the six playbook-managed
+# effort set, the four judgment roles Opus at medium. The model actually dispatched is
+# chosen per call for the work: its default route, or a model or effort that a user or
+# authorized maintainer selected for one assignment. Only the six playbook-managed
 # definitions are checked; a user's own agents are never judged here.
 HAIKU_AGENTS="read-only-explorer docs-researcher"
 # Skill packages are discovered, not listed, so adding one needs no change here.

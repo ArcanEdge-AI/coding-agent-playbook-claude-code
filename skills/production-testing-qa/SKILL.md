@@ -58,6 +58,7 @@ Reuse the project's driver, CLI or debugger. Check that it can reach the require
 
 - Use safe representative data. For a retry, inspect the resulting records for duplication. For a scale claim, exercise the relevant volume. A small successful example leaves the scale claim open.
 - If the result is wrong, distinguish setup failure from a product defect. Fix the cause within scope and repeat the failing sequence from a known starting state. If the check cannot run, identify the missing evidence and keep that claim open.
+- When correctness depends on timing, motion, ordering, audio, or interaction, observe the whole sequence, including the intermediate states and at least one interruption that could break it. Use a runtime trace, a recording, or timed frames from the available browser tools. Stills of the start and end establish only the states they show. When no available tool can capture the sequence, report it as unverified.
 - Give the reviewer the smallest useful evidence. A measured value or before-and-after state often suffices. Use a sanitized trace or recording when timing or motion matters. Protect private data and preserve required review gates.
 
 ## When a direct check leaves a gap
@@ -111,7 +112,7 @@ Classify as Low for nice-to-have coverage or test cleanup.
 ## Guardrails
 
 - Start with zero new permanent tests. For each proposed case, name a credible wrong result the remaining checks would accept. E2E is the default; a lasting focused test needs an explicit repository policy for a specified rule that is impractical to cover adequately at a supported entry point.
-- For a failed check, establish the expected behavior independently of the test, and reproduce the exact case when feasible. Fix a genuine product defect. Correct or discard a faulty task-created test while preserving any real requirement it represented. Give a new optional harness at most one evidence-based correction for a setup failure, and stop that approach if it fails the same way. Change production code only for a product or design reason.
+- For a failed check, establish the expected behavior independently of the test, and reproduce the exact case when feasible. Decide what failed: the product, the expectation, the test, its harness, the environment, or an assertion stricter than the requirement. Fix a genuine product defect. Correct or discard a faulty task-created test while preserving any real requirement it represented. Give a new optional harness at most one evidence-based correction for a setup failure, and stop that approach if it fails the same way. Change production code only for a product or design reason.
 - Remove task-created diagnostic tests and their exclusively used support once their still-required assertions, meaningful failures, and boundaries have passing coverage. Keep unresolved behavior and mandatory failures open.
 - Preserve existing mandatory repository suites until migration is authorized and replacement coverage passes. Do not bulk-delete pre-existing unit or isolated integration tests. Build, lint, types, and static validation remain useful checks.
 - Do not delete failing tests unless they are clearly obsolete and documented.

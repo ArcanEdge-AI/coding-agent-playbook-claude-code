@@ -8,7 +8,7 @@ This document covers *when* to delegate, *what* to put in an assignment, and *ho
 
 Understanding the mechanism prevents most delegation mistakes.
 
-A subagent starts with **a fresh context window**. It sees your prompt and nothing else — not your conversation, not your files, not what the user said three turns ago. It works, then returns **one final message**; its tool calls never enter your context.
+A subagent starts with **a fresh context window**. It sees its definition, your prompt, and the `CLAUDE.md` files Claude Code loads for it — not your conversation, not the files you have read, not what the user said three turns ago. It works, then returns **one final message**; its tool calls never enter your context.
 
 That produces three genuine advantages:
 
@@ -38,7 +38,7 @@ A useful perspective is not a reason to launch a helper. Dispatch a role only wh
 | `senior-reviewer` | opus | medium | plan | Read, Grep, Glob, Bash | Reviewing a real artifact for defects, regressions, and risk before acceptance. |
 | `local-orchestrator` | opus | medium | default | Agent + read/write/web | One slice that genuinely fans out into independent parallel parts. |
 
-The model column is each definition's default for its typical work; the actual model is chosen per dispatch for the work assigned and passed on the call — by default `haiku` for lookup and extraction and `opus` for judgment, or the specific model a user or authorized maintainer selected for that one assignment. Effort is set only in the definition, which is why there is exactly one definition per role rather than copies per effort level. Every leaf role lists `disallowedTools: Agent`, which is what actually prevents a third layer of nesting. `model-routing.md` explains the choice and what can override it.
+The model column is each definition's default for its typical work; the actual model is chosen per dispatch for the work assigned and passed on the call — by default `haiku` for lookup and extraction and `opus` for judgment, or the specific model a user or authorized maintainer selected for that one assignment. The definition sets the effort unless the user asked for a specific level on the call, which is why there is exactly one definition per role rather than copies per effort level. Every leaf role lists `disallowedTools: Agent`, which is what actually prevents a third layer of nesting. `model-routing.md` explains the choice and what can override it.
 
 Definitions live in `agents/` and install to the Claude Code home agents directory. A repository can override or add roles under `.claude/agents/`.
 
@@ -60,7 +60,7 @@ Direct root execution is the default for a repository task. A helper has to earn
 
 ## Writing an assignment that works
 
-The subagent sees only this. Write it as if for a competent engineer who has never seen the repository.
+Apart from the loaded `CLAUDE.md` files, the subagent sees only this. Write it as if for a competent engineer who has never seen the repository.
 
 ```text
 Goal:
@@ -109,9 +109,9 @@ The second one will come back with something confident and probably wrong, and y
 - **Skills** — the applicable skills, each with its entrypoint path, to read before the covered work. The bundled roles' `tools` allowlists omit `Skill`, so a helper cannot discover or invoke a skill itself.
 - **Write ownership** — for any subagent that edits, the exact files it owns. Concurrent writers must never share a file.
 - **Workspace** — the current one, unless the root has issued a worktree permit.
-- **Model** — chosen for the work and explicit on the call: `haiku` for lookup, extraction, or a summary you will check directly; `opus` for anything needing judgment. The role's frontmatter supplies its effort; there is no per-call effort parameter, so use the bundled role rather than a built-in agent type.
+- **Model** — chosen for the work and explicit on the call: `haiku` for lookup, extraction, or a summary you will check directly; `opus` for anything needing judgment. The role's frontmatter supplies its effort, so use the bundled role rather than a built-in agent type; pass `effort` on the call only when the user asked for a specific level.
 
-Keep the payload small. Send paths and accepted results, not history, transcripts, or logs.
+Keep the payload small. Send paths and accepted results, not history, transcripts, or logs. For an independent review, send the candidate, the acceptance criteria, and the primary evidence, and label earlier conclusions as claims to assess rather than telling the reviewer what you expect to hear.
 
 ## Running several at once
 
@@ -121,7 +121,7 @@ Sequence them only for a real dependency: the second genuinely cannot start with
 
 Before running writers in parallel, check that their file ownership is disjoint. When it is not, serialize them. A separate worktree is not the fix for overlapping writes — it converts a merge conflict into a harder merge conflict later.
 
-Claude Code enforces a concurrent-subagent limit (20 by default) and fails a spawn beyond it. That is backpressure: let running work finish rather than queuing speculative work. Every launch counts against the allowance; expand it only for a newly discovered dependency, an invalidated gate, or a changed user scope, and record why — a node count is not a billing cap, and nothing enforces the accounting for you.
+Claude Code enforces a concurrent-subagent limit and fails a spawn beyond it. That is backpressure: let running work finish rather than queuing speculative work. Every launch counts against the allowance; expand it only for a newly discovered dependency, an invalidated gate, or a changed user scope, and record why — a node count is not a billing cap, and nothing enforces the accounting for you.
 
 ## Nesting
 

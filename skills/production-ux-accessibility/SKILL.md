@@ -48,7 +48,11 @@ Resolve the task mode first: assessment-only work reports findings without sourc
 
 1. Identify frontend framework and UI conventions.
 2. Identify critical user flows.
-3. Inspect components, pages, forms, route transitions, and state handling.
+3. Inspect components, pages, forms, route transitions, and state handling. Then verify the affected flow in the rendered interface where it can run:
+   - Check the layout at the viewport sizes the product supports.
+   - Complete the main action with the keyboard alone. Check visible focus, focus order, and where focus lands after a dialog closes or a route changes.
+   - Play back changed motion from start to finish, interrupt it, and check it with reduced motion on. A still of the end state does not show what happened on the way.
+   - Report anything the available tools cannot exercise as unverified.
 4. Classify findings as Blocker, High, Medium, or Low.
 5. Prioritize issues that block task completion.
 6. Apply safe in-scope fixes only when remediation is authorized; assessment-only requests report recommendations:
